@@ -2,15 +2,23 @@
 
 Wochenplan, Satzassistent und Verlauf pro Konto.
 
-[![In Home Assistant installieren](https://img.shields.io/badge/In%20Home%20Assistant%20installieren-0079A8?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/hacs_repository/?owner=buuuudzik&repository=HA-Strivio&category=integration)
+[![In Home Assistant installieren](https://img.shields.io/badge/In%20Home%20Assistant%20installieren-0079A8?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Strivio)
 
-HACS erforderlich. Lade Strivio herunter, starte Home Assistant neu und [füge die Integration hinzu](https://my.home-assistant.io/redirect/config_flow_start/?domain=strivio).
+Repository hinzufügen und App-Store aktualisieren. Strivio → Installieren → Starten → Weboberfläche öffnen. Kein HACS oder Core-Neustart erforderlich.
+
+`https://github.com/buuuudzik/HA-Strivio`
+
+Erstelle Varianten und ordne sie den Wochentagen zu. Änderungen gelten für alle zugeordneten Tage. In den Einstellungen kannst du Plan und Verlauf als JSON sichern oder ersetzen. Beende das Training vor dem Schließen.
+
+## Optionale HACS-Integration und Dashboard-Karten
+
+Die Integration speichert Daten separat. Übertrage sie in den Einstellungen per JSON-Export und -Import.
+
+[HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=buuuudzik&repository=HA-Strivio&category=integration) erforderlich. Lade Strivio herunter, starte Home Assistant neu und [füge die Integration hinzu](https://my.home-assistant.io/redirect/config_flow_start/?domain=strivio).
 
 **Manuelle Installation**
 
 Kopiere `custom_components/strivio` nach `/config/custom_components/`. Starte Home Assistant neu und füge Strivio unter Einstellungen → Geräte & Dienste hinzu.
-
-Erstelle Varianten und ordne sie den Wochentagen zu. Änderungen gelten für alle zugeordneten Tage. In den Einstellungen kannst du Plan und Verlauf als JSON sichern oder ersetzen. Beende das Training vor dem Schließen.
 
 Optionale Karten. Füge das JavaScript-Modul als Dashboard-Ressource und die Karten manuell hinzu.
 
