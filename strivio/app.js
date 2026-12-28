@@ -585,7 +585,7 @@ main{max-width:820px}
 .range .jump{font-size:12px;color:#2456da;background:white}
 .resume{background:#dce7ff;color:#133b96;padding:14px;border-radius:16px;margin:12px 0}
 .clock{font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
-.outline{padding:14px}
+.eta{display:inline-flex;align-items:center;margin:3px 4px;padding:3px 8px;white-space:nowrap;background:#e6efff;color:#224896;border-radius:10px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}.eta.lower{background:#fff1cd;color:#794610}.outline details{background:#f4f6fb;padding:12px;border-radius:14px;box-shadow:none}.outline details.here{box-shadow:inset 3px 0 #315be0;background:#edf3ff}.outline summary small{display:block;margin-left:17px}.outline details[open] summary{margin-bottom:10px}.outline{padding:14px}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
 .tabs button{flex:1;font-size:13px}
 .outline h3{margin:18px 0 6px;font-size:15px}
@@ -688,6 +688,93 @@ function setTime(s, now = Date.now()) {
     minimum: !!min && sec >= min,
   };
 }
+const estimateLabels = {
+  pl: "Czas sekcji|Minimum|Średnia|Maksimum|Więcej niż|Czas obliczamy z pełnych wykonań sekcji. Gdy dostępne są tylko częściowe, znak > oznacza czas niepełnej sekcji.|Brak pomiarów",
+  en: "Section time|Minimum|Average|Maximum|More than|Uses complete sections. If only partial records exist, > marks the time of a partial section.|No measurements",
+  de: "Abschnittszeit|Minimum|Durchschnitt|Maximum|Mehr als|Berechnet aus vollständigen Abschnitten. Bei ausschließlich unvollständigen Daten zeigt > die Teilzeit.|Keine Messungen",
+  es: "Duración de sección|Mínimo|Promedio|Máximo|Más de|Se usan secciones completas. Si solo hay registros parciales, > indica el tiempo parcial.|Sin mediciones",
+  fr: "Durée de la section|Minimum|Moyenne|Maximum|Plus de|Calcul sur les sections complètes. Si toutes sont partielles, > indique la durée partielle.|Aucune mesure",
+  it: "Durata sezione|Minimo|Media|Massimo|Più di|Si usano sezioni complete. Se sono tutte parziali, > indica il tempo parziale.|Nessuna misurazione",
+  pt: "Duração da secção|Mínimo|Média|Máximo|Mais de|Usa secções completas. Se só existirem registos parciais, > indica o tempo parcial.|Sem medições",
+};
+const sectionKey = (v) => JSON.stringify([v.section, v.name, v.rows]);
+function trackSection(s, now = Date.now()) {
+  if (!s.start) return;
+  const p = s.steps[s.index].p;
+  s.sectionMs[p] += Math.max(0, now - s.sectionStart);
+  s.sectionStart = now;
+}
+function recordedSections(s) {
+  let offset = 0;
+  return s.sections.flatMap((v, p) => {
+    const size = v.rows.reduce((sum, row) => sum + row[1], 0);
+    const result = s.results.slice(offset, offset + size);
+    offset += size;
+    const ms = s.sectionMs[p];
+    if (!result.includes(1) || !(ms > 0) || p <= s.unmeasuredThrough) return [];
+    return [{ key: sectionKey(v), ms, partial: result.includes(0) }];
+  });
+}
+function estimateIndex(data) {
+  const table = new Map();
+  function add(key, ms, partial) {
+    if (
+      typeof key !== "string" ||
+      !Number.isFinite(ms) ||
+      ms <= 0 ||
+      typeof partial !== "boolean"
+    )
+      return;
+    let item = table.get(key);
+    if (item && !item.partial && partial) return;
+    if (!item || item.partial !== partial) {
+      item = { partial, count: 0, sum: 0, min: Infinity, max: 0 };
+      table.set(key, item);
+    }
+    item.count++;
+    item.sum += ms;
+    item.min = Math.min(item.min, ms);
+    item.max = Math.max(item.max, ms);
+  }
+  for (const v of Object.values(data.log)) {
+    if (Array.isArray(v.sectionTimes)) {
+      for (const row of v.sectionTimes)
+        if (row) add(row.key, row.ms, row.partial);
+    } else if (v.seconds > 0 && Array.isArray(v.sets) && activeLog(v)) {
+      // A legacy session can be timed as one section only when the entire record matches.
+      const candidates = Object.values(data.items).filter(
+        (item) =>
+          item.name === v.title &&
+          item.rows.length === v.sets.length &&
+          item.rows.every(
+            ([name, n], i) =>
+              name === v.sets[i].name && n === v.sets[i].results.length,
+          ),
+      );
+      if (candidates.length === 1)
+        add(sectionKey(candidates[0]), v.seconds * 1000, !complete(v));
+    }
+  }
+  return table;
+}
+function forecast(table, sections, mode) {
+  if (!sections.length) return null;
+  let ms = 0,
+    partial = false;
+  for (const v of sections) {
+    const item = table.get(sectionKey(v));
+    if (!item) return null;
+    ms +=
+      mode === "min"
+        ? item.min
+        : mode === "max"
+          ? item.max
+          : item.sum / item.count;
+    partial ||= item.partial;
+  }
+  return { seconds: Math.ceil(ms / 1000), partial };
+}
+
 function setRecord(s) {
   let start = 0;
   return s.notes.map((note) => {
@@ -1011,6 +1098,14 @@ class Panel extends HTMLElement {
       accountId,
       private: restricted,
     } = await call({});
+    let estimates;
+    const opened = new Set();
+    function rememberSections() {
+      const items = root.querySelectorAll(".preview-body details[data-part]");
+      if (!items.length) return;
+      opened.clear();
+      for (const el of items) if (el.open) opened.add(Number(el.dataset.part));
+    }
     let d = data || blank(),
       page = 0,
       date = new Date(),
@@ -1060,6 +1155,7 @@ class Panel extends HTMLElement {
       exercise: "",
     };
     async function save(extra = {}) {
+      estimates = null;
       recordSchedule(d, stamp(new Date()));
       busy = true;
       root.querySelector("main").inert = true;
@@ -1142,12 +1238,14 @@ class Panel extends HTMLElement {
     function focusExercise() {
       const area = root.querySelector(".preview-body"),
         current = area?.querySelector(".current");
-      if (!current || area.scrollHeight <= area.clientHeight) return;
+      if (preview === 0 || !current || area.scrollHeight <= area.clientHeight)
+        return;
       const offset =
         current.getBoundingClientRect().top - area.getBoundingClientRect().top;
       area.scrollTop += offset - area.clientHeight / 3;
     }
     function render() {
+      if (page === 5) rememberSections();
       panel.stopSpeech?.();
       if (d.paused && (!validPause(d.paused) || d.log[d.paused.id]))
         delete d.paused;
@@ -1212,6 +1310,19 @@ class Panel extends HTMLElement {
         fr: "Icône",
         pt: "Ícone",
       }[locale];
+      const et = estimateLabels[locale].split("|"),
+        modes = ["min", "avg", "max"],
+        mode = modes.includes(d.estimateMode) ? d.estimateMode : "avg";
+      const eta = (sections, placeholder = false) => {
+        const value = forecast(
+          (estimates ??= estimateIndex(d)),
+          sections,
+          mode,
+        );
+        if (!value) return placeholder ? `<small> · ${et[6]}</small>` : "";
+        const label = et[modes.indexOf(mode) + 1];
+        return `<span class="eta ${value.partial ? "lower" : ""}" title="${value.partial ? et[4] + " · " : ""}${label}">◷ ${label} ${value.partial ? "&gt; " : ""}${duration(value.seconds)}</span>`;
+      };
       const dayIcon = (i) =>
         symbol(d.icons?.[i]) ||
         d.days[i].map((k) => symbol(d.items[k].icon)).find(Boolean) ||
@@ -1221,11 +1332,12 @@ class Panel extends HTMLElement {
       const workoutTitle = (sections) =>
         [...new Set(sections.map((v) => v.name))].join(" · ");
       const finish = async (s) => {
+        if (s) trackSection(s);
         const sets = s ? setRecord(s) : null;
         d.log[id] = {
           icon: s ? symbol(s.icon) : dayIcon(day),
           title: s ? workoutTitle(s.sections) : title(plan),
-          ...(s ? { sets } : {}),
+          ...(s ? { sets, sectionTimes: recordedSections(s) } : {}),
           seconds: s && s.results.includes(1) ? elapsed() : 0,
           notes: s
             ? s.notes
@@ -1257,6 +1369,12 @@ class Panel extends HTMLElement {
         }
         date = new Date(s.id + "T12:00:00");
         const copy = structuredClone(s);
+        const measured =
+          Array.isArray(copy.sectionMs) &&
+          copy.sectionMs.length === copy.sections.length &&
+          copy.sectionMs.every((n) => Number.isFinite(n) && n >= 0);
+        const resumedSteps = expandWorkout(copy.sections, copy.notes);
+        const now = Date.now();
         session = {
           ...copy,
           results: Array.isArray(copy.results)
@@ -1265,10 +1383,16 @@ class Panel extends HTMLElement {
           setMs: Number.isFinite(copy.setMs) ? copy.setMs : 0,
           hold: !!copy.hold,
           setStart: Date.now(),
-          steps: expandWorkout(copy.sections, copy.notes),
-          start: Date.now(),
+          steps: resumedSteps,
+          sectionMs: measured ? copy.sectionMs : copy.sections.map(() => 0),
+          unmeasuredThrough: measured
+            ? copy.unmeasuredThrough
+            : resumedSteps[copy.index].p,
+          sectionStart: now,
+          start: now,
         };
         preview = 1;
+        opened.clear();
         go(5);
       };
       const start = () => {
@@ -1278,6 +1402,9 @@ class Panel extends HTMLElement {
           sections,
           icon: dayIcon(day),
           steps: expandWorkout(sections, notes),
+          sectionMs: sections.map(() => 0),
+          sectionStart: Date.now(),
+          unmeasuredThrough: -1,
           notes,
           index: 0,
           results: [],
@@ -1289,6 +1416,7 @@ class Panel extends HTMLElement {
           summary: "",
         };
         preview = 1;
+        opened.clear();
         go(5);
       };
       let html = `<header><div>${panel.h.demo ? "" : "<ha-menu-button></ha-menu-button>"} <span class="logo">ϟ</span> Strivio</div><small>${fmt(new Date(), { day: "numeric", month: "long" })}</small></header>`;
@@ -1376,10 +1504,10 @@ class Panel extends HTMLElement {
         })}</details>`
             : ""
         }
-        <h2>${t[1]}</h2>
+        <h2>${t[1]} ${eta(plan.map((k) => d.items[k]))}</h2>
 ${list(plan, (k, i) => {
   let item = d.items[k];
-  return `<details ${i === 0 ? "open" : ""}><summary>${pad(i + 1)} · ${symbol(item.icon)} ${esc(item.section)} <small> / ${esc(item.name)} (${item.rows.length})</small></summary>${rows(item)}<div class="row">${btn("✎ " + t[38], () => edit(k), "grow")}${controls(plan, i, true)}</div></details>`;
+  return `<details ${i === 0 ? "open" : ""}><summary>${pad(i + 1)} · ${symbol(item.icon)} ${esc(item.section)} <small> / ${esc(item.name)} (${item.rows.length})</small> ${eta([item])}</summary>${rows(item)}<div class="row">${btn("✎ " + t[38], () => edit(k), "grow")}${controls(plan, i, true)}</div></details>`;
 })}
 <section><small>↻ ${fmt(date, { weekday: "long" })}</small><select id="add"><option value="">+ ${t[39]}</option>${list(entries, ([k, v]) => `<option value="${k}">${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)}</option>`)}</select>${btn("+ " + t[33] + " · " + t[13], () => edit(), "wide")}</section>
 </div><aside class="agenda"><div class="row spread"><h2>${t[0]}</h2><b>${t[25]} · ${completed}/${planned.length}</b></div>
@@ -1420,7 +1548,7 @@ ${list(plan, (k, i) => {
           list(
             entries.filter(([, v]) => !filter || v.section === filter),
             ([k, v]) =>
-              `<details><summary>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${v.rows.length}</summary>${rows(v)}<div class="row">${btn(t[38], () => edit(k))}${btn(t[31], () => edit(k, true))}${btn(
+              `<details><summary>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${v.rows.length} ${eta([v])}</summary>${rows(v)}<div class="row">${btn(t[38], () => edit(k))}${btn(t[31], () => edit(k, true))}${btn(
                 t[15],
                 () => {
                   if (confirm(t[37])) {
@@ -1478,6 +1606,7 @@ ${btn(
           v = sections[x.p];
         const { target } = setTiming(x.reps);
         const jump = (index) => {
+          trackSection(session);
           session.index = index;
           session.results.length = index;
           session.setStart = Date.now();
@@ -1497,6 +1626,7 @@ ${btn(
           if (running) {
             panel.stopSpeech?.();
             if (!session.hold) session.setMs += Date.now() - session.setStart;
+            trackSection(session);
             session.ms += Date.now() - running;
             session.start = 0;
             const { sections, index, notes, ms, summary } = session;
@@ -1504,6 +1634,8 @@ ${btn(
             d.paused = {
               icon: session.icon,
               results: [...session.results],
+              sectionMs: [...session.sectionMs],
+              unmeasuredThrough: session.unmeasuredThrough,
               setMs: session.setMs,
               hold: session.hold,
               today: stamp(new Date()),
@@ -1516,14 +1648,22 @@ ${btn(
             };
             if (!(await save())) {
               d.paused = savedPause;
-              session.setStart = session.start = Date.now();
+              session.sectionStart =
+                session.setStart =
+                session.start =
+                  Date.now();
               render();
               return;
             }
-          } else session.setStart = session.start = Date.now();
+          } else
+            session.sectionStart =
+              session.setStart =
+              session.start =
+                Date.now();
           render();
         };
         const toggle = (mode) => {
+          rememberSections();
           preview = mode;
           const el = root.querySelector(".preview-body");
           el.innerHTML = overview();
@@ -1534,21 +1674,27 @@ ${btn(
         const overview = () =>
           list(sections, (part, p) => {
             if (preview === 1 && p !== x.p) return "";
-            return (
-              `<h3>${pad(p + 1)} · ${symbol(part.icon)} ${esc(part.section)} <small> / ${esc(part.name)}</small></h3>` +
-              list(part.rows, ([name, count, reps], row) => {
-                const past = p < x.p || (p === x.p && row < x.row);
-                const current = p === x.p && row === x.row;
-                const first = steps.findIndex(
-                  (step) => step.p === p && step.row === row,
-                );
-                const results = session.results.slice(first, first + count);
-                const missed = results.filter((n) => !n).length;
-                return `<div class="exercise ${past ? "past" : current ? "current" : ""}" ${current ? 'aria-current="step"' : ""}>
+            const heading = `${pad(p + 1)} · ${symbol(part.icon)} ${esc(part.section)} / ${esc(part.name)}`;
+            const timing = eta([part], true);
+            const content = list(part.rows, ([name, count, reps], row) => {
+              const past = p < x.p || (p === x.p && row < x.row);
+              const current = p === x.p && row === x.row;
+              const first = steps.findIndex(
+                (step) => step.p === p && step.row === row,
+              );
+              const results = session.results.slice(first, first + count);
+              const missed = results.filter((n) => !n).length;
+              return `<div class="exercise ${past ? "past" : current ? "current" : ""}" ${current ? 'aria-current="step"' : ""}>
               ${past ? badge({ sets: [{ results: results.join("") }] }, z) : '<b class="mark">' + (current ? "▶" : pad(row + 1)) + "</b>"}
               <div class="grow">${esc(name)}<small>${current ? l[5] + " · " + t[43] + " " + x.set + "/" + count + " · " : ""}${count} × ${esc(reps)}${missed ? " · " + z[5] + " " + missed : ""}</small></div></div>`;
-              })
-            );
+            });
+            if (preview === 1) return `<h3>${heading} ${timing}</h3>${content}`;
+            const partSteps = steps.filter((step) => step.p === p);
+            const offset = steps.indexOf(partSteps[0]);
+            const completed = session.results
+              .slice(offset, offset + partSteps.length)
+              .filter(Boolean).length;
+            return `<details data-part="${p}" class="${p === x.p ? "here" : ""}" ${opened.has(p) ? "open" : ""}><summary>${heading}<small>${p === x.p ? l[5] + " · " : ""}${t[10]} ${completed}/${partSteps.length} ${timing}</small></summary>${content}</details>`;
           });
         html += `<div class="columns work"><div class="focus">
           <div class="row spread"><b>${symbol(session.icon)} ${t[13]} ${x.p + 1}/${sections.length}</b><time class="clock">${duration(elapsed())}</time>
@@ -1657,6 +1803,7 @@ ${btn(
         });
       if (page === 3) {
         html += `<div class="row spread"><h1>${t[3]}</h1>${owner}</div><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
+<section><label>${et[0]}<select id="estimate-mode">${list(modes, (m, i) => `<option value="${m}" ${m === mode ? "selected" : ""}>${et[i + 1]}</option>`)}</select></label><p><small>${et[5]}</small></p></section>
 ${voice.settings(locale, btn)}
 <section><h2>${t[22]}</h2>${btn(
           "↓ JSON",
@@ -1730,6 +1877,10 @@ ${
           if (key === "mode") stats.anchor = stamp(new Date());
           render();
           return;
+        }
+        if (el.id === "estimate-mode") {
+          d.estimateMode = el.value;
+          commit();
         }
         if (el.id === "file") restore(el.files[0]);
         if (el.id === "lang") {

@@ -20,6 +20,10 @@ Next confirms the current set. Skip set records a missed set. Skip remaining set
 
 Dictation is off by default. In Settings, choose Allow and enable dictation and grant microphone access. This choice is local to your account and browser. It is not part of a plan backup. The set timer shows progress only for exercises with a time target.
 
+### Section estimates
+
+Whole workout starts with all sections collapsed. Expand any headings to see their exercises. Current section stays expanded. Choose minimum, average (default) or maximum in Settings. Estimates use your own completed sections with the same variant and exercise definitions, excluding workout pauses. If you have only partial runs, > marks the recorded partial time. The daily total appears when all sections have data. Old multi-section workouts cannot provide reliable individual times.
+
 ## Polski
 
 Uruchom aplikację i otwórz interfejs WWW. Możesz włączyć widoczność na pasku bocznym.
@@ -43,3 +47,9 @@ Trening częściowy wlicza się do aktywności i czasu, a do realizacji planu li
 Dyktowanie jest domyślnie wyłączone. W Ustawieniach wybierz „Zezwól i włącz dyktowanie” i udziel dostępu do mikrofonu. Wybór dotyczy bieżącego konta i przeglądarki. Nie jest częścią kopii planu. Jeśli przeglądarka nie potrafi potwierdzić uprawnienia po ponownym otwarciu, włącz funkcję ponownie. Wyłączenie dyktowania ukrywa przyciski w notatkach. Uprawnieniami samej przeglądarki zarządzasz w jej ustawieniach.
 
 Pasek pod minutnikiem pokazuje postęp całej serii, w tym obu stron ćwiczenia. Stoper bez określonego czasu nie wyświetla paska.
+
+### Czas sekcji
+
+W podglądzie „Cały trening” rozwiń wybrane sekcje. „Bieżąca sekcja” pokazuje ćwiczenia od razu. W Ustawieniach w polu „Czas sekcji” wybierz minimum, średnią (domyślnie) lub maksimum.
+
+Szacunek obejmuje Twoje pełne wykonania tej samej sekcji, wariantu i zestawu ćwiczeń. Czas obejmuje przerwy między seriami, z wyłączeniem pauzy całego treningu. Przy samych częściowych wykonaniach znak > wskazuje, że na całą sekcję warto zarezerwować więcej czasu. Całkowicie pominięte sekcje nie wpływają na wynik. Suma w planie dnia pojawia się po zebraniu pomiarów dla wszystkich sekcji. Starszy trening można wykorzystać, jeśli zapisane serie odpowiadają jednoznacznie jednej sekcji.

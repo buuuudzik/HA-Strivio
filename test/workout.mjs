@@ -44,6 +44,30 @@ vm.runInNewContext(source + `
   const notes = [];
   const steps = expandWorkout(sections, notes);
   assert.equal(steps.length, 5);
+  const tracking={sections,steps,start:1000,sectionStart:1000,index:0,
+                  sectionMs:[0,0],results:[1,1,1,0,1]};
+  trackSection(tracking,61000);
+  tracking.start=0;
+  trackSection(tracking,90000);
+  tracking.start=tracking.sectionStart=91000;
+  tracking.index=2;
+  trackSection(tracking,121000);
+  const records=recordedSections(tracking);
+  assert.deepEqual(records.map(r=>[r.ms,r.partial]),[[60000,false],[30000,true]]);
+  const sample={items:{},log:{a:{sectionTimes:records},b:{sectionTimes:[
+    {...records[0],ms:10000,partial:true},{...records[0],ms:120000}]}}};
+  const table=estimateIndex(sample);
+  assert.equal(forecast(table,[sections[0]],"min").seconds,60);
+  assert.equal(forecast(table,[sections[0]],"max").seconds,120);
+  assert.deepEqual(forecast(table,sections,"avg"),{seconds:120,partial:true});
+  assert.equal(forecast(table,[{...sections[0],rows:[["Walk",3,"30s"]]}],"avg"),null);
+  sample.log.c={sectionTimes:[{...records[1],ms:90000,partial:false}]};
+  assert.deepEqual(forecast(estimateIndex(sample),sections,"avg"),{seconds:180,partial:false});
+  assert.equal(recordedSections({...tracking,results:[0,0,0,0,0]}).length,0);
+  const legacy={items:{a:sections[0]},log:{a:{title:"A",seconds:42,sets:[{name:"Walk",results:"11"}]}}};
+  assert.equal(forecast(estimateIndex(legacy),[sections[0]],"avg").seconds,42);
+  legacy.log.a.sets.push({name:"Squat",results:"111"});
+  assert.equal(estimateIndex(legacy).size,0);
   const log={sets:setRecord({steps,notes,results:[0,0,1,0,1]})};
   assert.equal(log.sets[1].results,"101");
   assert.deepEqual(counts(log),{done:2,skip:3});
