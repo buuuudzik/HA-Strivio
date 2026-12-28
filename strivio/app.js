@@ -40,8 +40,21 @@ function validate(d) {
         Array.isArray(i.rows) &&
         i.rows.length &&
         i.rows.every(
-          ([n, s, r]) =>
-            str(n) && Number.isInteger(s) && s > 0 && s <= 100 && str(r),
+          ([n, s, r, preset]) =>
+            str(n) &&
+            Number.isInteger(s) &&
+            s > 0 &&
+            s <= 100 &&
+            str(r) &&
+            (preset == null ||
+              (typeof preset === "object" &&
+                !Array.isArray(preset) &&
+                ["kg", "reps"].every(
+                  (key) =>
+                    preset[key] == null ||
+                    (str(preset[key]) &&
+                      !Number.isNaN(amount(preset[key], key === "kg"))),
+                ))),
         ),
     ) ||
     !d.days.every(
@@ -62,7 +75,22 @@ function validate(d) {
               (r) =>
                 str(r.name) &&
                 str(r.results) &&
-                /^[01]{1,100}$/.test(r.results),
+                /^[01]{1,100}$/.test(r.results) &&
+                (r.values === undefined ||
+                  (Array.isArray(r.values) &&
+                    r.values.length === r.results.length &&
+                    r.values.every(
+                      (x) =>
+                        x === null ||
+                        ((x.kg === null ||
+                          (Number.isFinite(x.kg) &&
+                            x.kg >= 0 &&
+                            x.kg < 1000000)) &&
+                          (x.reps === null ||
+                            (Number.isInteger(x.reps) &&
+                              x.reps > 0 &&
+                              x.reps < 1000000))),
+                    ))),
             ))),
     )
   )
@@ -171,6 +199,13 @@ function validPause(s) {
     !/^\d{4}-\d\d-\d\d$/.test(s.id) ||
     !Number.isInteger(s.index) ||
     s.index < 0 ||
+    (s.entries !== undefined &&
+      (!Array.isArray(s.entries) ||
+        !s.entries.every(
+          (v) =>
+            v === null ||
+            (typeof v?.kg === "string" && typeof v?.reps === "string"),
+        ))) ||
     (s.results !== undefined &&
       (!Array.isArray(s.results) ||
         s.results.length !== s.index ||
@@ -522,6 +557,7 @@ const css = `
 .metrics strong,.metrics b{display:block}.metrics strong{font-size:clamp(20px,3cqw,30px);letter-spacing:-.7px}
 .ring{display:grid;place-items:center;flex:none;width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#cefb69 var(--pct),#ffffff33 0)}
 .ring b{background:#1b305a;width:46px;line-height:46px;text-align:center;border-radius:50%;font-size:13px}
+.preset{background:#f1f5fb;border-radius:14px;padding:4px 12px;font-size:13px}.preset input{background:white;font-size:16px}.preset output:not(:empty)::before{content:attr(data-total) " · ";font-weight:500}.preset output{color:#087767;font-weight:750}.volume-editor{width:min(540px,94vw);max-height:88dvh;overflow:auto;color:inherit;border:0;border-radius:20px;padding:0 16px}.volume-editor::backdrop{background:#0b1c42a6}.volume-editor header,.volume-editor footer{position:sticky;z-index:1;background:white;margin:0;padding:12px 0}.volume-editor header{top:0;letter-spacing:normal}.volume-editor footer{bottom:0;border-top:1px solid #e1e6f0;font-weight:750}.volume-editor input{font-size:16px;flex:1}.records>div{border-top:1px solid #e1e6f0;margin-top:12px;padding:5px 0}.subtotal{font-size:13px;color:#087767}.edit-volume{margin-top:8px;font-size:13px}.set-data{background:white;border-radius:16px;padding:10px 14px}.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
 .charts,.log-grid{align-items:stretch;margin:14px 0}
 .charts section,.log-grid section{margin:0}.plot{overflow:auto}
 .bars{display:flex;align-items:end;height:192px;gap:4px;background:repeating-linear-gradient(0deg,#edf1fa 0 1px,transparent 1px 44px);background-position:0 -26px}
@@ -697,7 +733,8 @@ const estimateLabels = {
   it: "Durata sezione|Minimo|Media|Massimo|Più di|Si usano sezioni complete. Se sono tutte parziali, > indica il tempo parziale.|Nessuna misurazione",
   pt: "Duração da secção|Mínimo|Média|Máximo|Mais de|Usa secções completas. Se só existirem registos parciais, > indica o tempo parcial.|Sem medições",
 };
-const sectionKey = (v) => JSON.stringify([v.section, v.name, v.rows]);
+const sectionKey = (v) =>
+  JSON.stringify([v.section, v.name, v.rows.map((row) => row.slice(0, 3))]);
 function trackSection(s, now = Date.now()) {
   if (!s.start) return;
   const p = s.steps[s.index].p;
@@ -740,7 +777,12 @@ function estimateIndex(data) {
     if (Array.isArray(v.sectionTimes)) {
       for (const row of v.sectionTimes)
         if (row) add(row.key, row.ms, row.partial);
-    } else if (v.seconds > 0 && Array.isArray(v.sets) && activeLog(v)) {
+    } else if (
+      !v.manualSets &&
+      v.seconds > 0 &&
+      Array.isArray(v.sets) &&
+      activeLog(v)
+    ) {
       // A legacy session can be timed as one section only when the entire record matches.
       const candidates = Object.values(data.items).filter(
         (item) =>
@@ -775,13 +817,100 @@ function forecast(table, sections, mode) {
   return { seconds: Math.ceil(ms / 1000), partial };
 }
 
+const volumeText = {
+  pl: "Objętość treningowa|Ciężar łącznie (kg)|Powtórzenia łącznie|Wszystkie ćwiczenia|Serie z ciężarem i powtórzeniami|Brak danych o objętości|Objętość to suma iloczynów ciężaru i powtórzeń z wykonanych serii. Wpisz łączny ciężar używany w jednym powtórzeniu i liczbę powtórzeń z obu stron. Masa ciała nie jest doliczana automatycznie.|Wpisz poprawną liczbę lub zostaw puste pole.|Powtórzenia|Największy ciężar",
+  en: "Training volume|Total weight (kg)|Total reps|All exercises|Sets with weight and reps|No volume data|Sum of weight × reps for completed sets. Combine both dumbbells and both sides. Body weight is not added automatically.|Enter a valid number or leave blank.|Reps|Heaviest weight",
+  de: "Trainingsvolumen|Gesamtgewicht (kg)|Wiederholungen gesamt|Alle Übungen|Sätze mit Gewicht und Wiederholungen|Keine Volumendaten|Summe aus Gewicht × Wiederholungen pro ausgeführtem Satz. Beide Hanteln und Seiten zusammenzählen. Körpergewicht wird nicht automatisch addiert.|Gültige Zahl eingeben oder leer lassen.|Wiederholungen|Höchstgewicht",
+  es: "Volumen de entrenamiento|Peso total (kg)|Repeticiones totales|Todos los ejercicios|Series con peso y repeticiones|Sin datos de volumen|Suma de peso × repeticiones de las series realizadas. Suma ambas mancuernas y ambos lados. El peso corporal no se añade automáticamente.|Introduce un número válido o deja en blanco.|Repeticiones|Peso máximo",
+  fr: "Volume d’entraînement|Charge totale (kg)|Répétitions totales|Tous les exercices|Séries avec charge et répétitions|Aucune donnée de volume|Somme des charges × répétitions des séries réalisées. Comptez les deux haltères et les deux côtés. Le poids du corps n’est pas ajouté automatiquement.|Entrez un nombre valide ou laissez vide.|Répétitions|Charge maximale",
+  it: "Volume di allenamento|Peso totale (kg)|Ripetizioni totali|Tutti gli esercizi|Serie con peso e ripetizioni|Nessun dato sul volume|Somma di peso × ripetizioni per serie completata. Somma entrambi i manubri e i lati. Il peso corporeo non viene aggiunto automaticamente.|Inserisci un numero valido o lascia vuoto.|Ripetizioni|Peso massimo",
+  pt: "Volume de treino|Peso total (kg)|Repetições totais|Todos os exercícios|Séries com peso e repetições|Sem dados de volume|Soma de peso × repetições nas séries realizadas. Soma os dois halteres e os dois lados. O peso corporal não é adicionado automaticamente.|Insere um número válido ou deixa em branco.|Repetições|Peso máximo",
+};
+const presetLabels = {
+  pl: "Domyślnie na serię|Uzupełnij",
+  en: "Defaults per set|Fill in",
+  de: "Vorgaben pro Satz|Ergänzen",
+  es: "Valores por serie|Completar",
+  fr: "Valeurs par série|Compléter",
+  it: "Valori per serie|Completa",
+  pt: "Valores por série|Preencher",
+};
+function defaultSet(row, legacy = "") {
+  return {
+    kg: row[3]?.kg?.trim() || legacy,
+    reps: row[3]?.reps?.trim() || suggestedReps(row[2]),
+  };
+}
+function plannedLoad(row, locale) {
+  const preset = defaultSet(row),
+    kg = amount(preset.kg, true),
+    reps = amount(preset.reps, false);
+  if (
+    !Number.isFinite(kg) ||
+    !Number.isFinite(reps) ||
+    !Number.isInteger(row[1]) ||
+    row[1] < 1
+  )
+    return "";
+  return (
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(
+      kg * reps * row[1],
+    ) + " kg"
+  );
+}
+function suggestedReps(text) {
+  const m = text
+    .trim()
+    .match(
+      /^(\d{1,5})(?:\s*(?:powt\.?|powtórzeni[ae]|powtórzeń|reps?))?(?:\s+(na nogę|na stronę|na rękę|per side|per leg|each side|pro seite|par côté|por lado|per lato))?$/i,
+    );
+  return m && Number(m[1]) ? String(Number(m[1]) * (m[2] ? 2 : 1)) : "";
+}
+function amount(text, kg) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
+  if (!(kg ? /^\d{1,6}(?:[.,]\d{1,3})?$/ : /^[1-9]\d{0,5}$/).test(raw))
+    return NaN;
+  return Number(raw.replace(",", "."));
+}
+function setVolume(entry, exercise = "") {
+  const out = { grams: 0, reps: 0, measured: 0, done: 0 };
+  for (const row of entry?.sets || []) {
+    if (exercise && row.name !== exercise) continue;
+    for (let i = 0; i < row.results.length; i++) {
+      if (row.results[i] !== "1") continue;
+      out.done++;
+      const data = row.values?.[i];
+      if (!data || !Number.isInteger(data.reps) || data.reps <= 0) continue;
+      out.reps += data.reps;
+      if (!Number.isFinite(data.kg) || data.kg < 0) continue;
+      out.measured++;
+      out.grams += Math.round(data.kg * 1000) * data.reps;
+    }
+  }
+  return out;
+}
+function volumeTotal(entries, exercise) {
+  const total = { grams: 0, reps: 0, measured: 0, done: 0 };
+  for (const [, v] of entries) {
+    const values = setVolume(v, exercise);
+    for (const key of Object.keys(total)) total[key] += values[key];
+  }
+  return total;
+}
+
 function setRecord(s) {
   let start = 0;
   return s.notes.map((note) => {
     const n = s.steps[start].count;
     const results = s.results.slice(start, start + n).join("");
+    const values = Array.from(results, (bit, j) => {
+      const draft = s.entries?.[start + j];
+      if (!draft || bit !== "1") return null;
+      return { kg: amount(draft.kg, true), reps: amount(draft.reps, false) };
+    });
     start += n;
-    return { name: note.name, results };
+    return { name: note.name, results, values };
   });
 }
 function counts(v) {
@@ -849,7 +978,135 @@ function statBounds(mode, x, offset = 0) {
     first = (Math.floor(m / n) + offset) * n;
   return [new Date(y, first, 1, 12), new Date(y, first + n, 0, 12)];
 }
+function editVolume({ root, entry, key, t, locale, save, render }) {
+  const vt = volumeText[locale].split("|"),
+    manual = !entry.sets?.length || entry.manualSets === true;
+  const rows = structuredClone(entry.sets || []);
+  const dialog = document.createElement("dialog");
+  dialog.className = "volume-editor";
+  dialog.setAttribute("aria-label", vt[0]);
+  dialog.innerHTML = `<form><header><div><h2>${vt[0]}</h2><small>${key} · ${esc(entry.title)}</small></div><button type="button" aria-label="${t[41]}">×</button></header>
+ <small>${vt[6]}</small><div class="records"></div>
+ ${manual ? `<button type="button" class="add-set">+ ${t[43]}</button>` : ""}
+ <footer class="row spread"><output></output><button class="cta" type="submit">${t[14]}</button></footer></form>`;
+  root.append(dialog);
+  const form = dialog.querySelector("form"),
+    records = form.querySelector(".records");
+  const fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+  const update = () => {
+    let total = 0,
+      known = false;
+    for (const el of records.children) {
+      const weight = amount(el.querySelector("[data-kg]").value, true),
+        reps = amount(el.querySelector("[data-reps]").value, false);
+      const valid = Number.isFinite(weight) && Number.isFinite(reps);
+      el.querySelector(".subtotal").textContent = valid
+        ? fmt.format(weight * reps) + " kg"
+        : "–";
+      if (valid) {
+        known = true;
+        total += weight * reps;
+      }
+    }
+    form.querySelector("output").textContent = known
+      ? fmt.format(total) + " kg"
+      : "–";
+  };
+  function add(name, row, index, data) {
+    const el = document.createElement("div");
+    el.dataset.row = row;
+    el.dataset.index = index;
+    el.innerHTML = `<div class="row spread">${manual ? `<input required aria-label="${t[9]}" placeholder="${t[9]}" value="${esc(name)}" data-name><button type="button" class="danger" aria-label="${t[15]}">×</button>` : `<b>${esc(name)} · ${t[43]} ${index + 1}</b>`}<span class="subtotal"></span></div>
+ <div class="row"><label>${vt[1]}<input inputmode="decimal" data-kg value="${esc(data?.kg ?? "")}"></label><label>${vt[2]}<input inputmode="numeric" data-reps value="${esc(data?.reps ?? "")}"></label></div>`;
+    if (manual)
+      el.querySelector("button").onclick = () => {
+        el.remove();
+        update();
+      };
+    records.append(el);
+  }
+  rows.forEach((r, j) => {
+    const prefix = r.name + " · ";
+    const oldWeight = !r.values
+      ? entry.notes
+          .find((n) => n.startsWith(prefix))
+          ?.slice(prefix.length)
+          .match(/^(\d+(?:[.,]\d+)?) kg(?: |$)/)?.[1]
+      : null;
+    r.values ??= Array(r.results.length).fill(null);
+    Array.from(r.results).forEach((bit, i) => {
+      if (bit === "1") add(r.name, j, i, r.values[i] ?? { kg: oldWeight });
+    });
+  });
+  if (manual) {
+    if (!records.children.length) add("", 0, 0);
+    form.querySelector(".add-set").onclick = () => {
+      add(records.lastChild?.querySelector("[data-name]").value || "", 0, 0);
+      records.lastChild.querySelector("[data-kg]").focus();
+      update();
+    };
+  }
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+  };
+  dialog.onclose = () => dialog.remove();
+  form.querySelector("header button").onclick = close;
+  form.oninput = (e) => {
+    e.target.setCustomValidity("");
+    update();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const manualRows = [];
+    for (const el of records.children) {
+      const values = {};
+      for (const prop of ["kg", "reps"]) {
+        const input = el.querySelector("[data-" + prop + "]");
+        values[prop] = amount(input.value, prop === "kg");
+        if (Number.isNaN(values[prop])) {
+          input.setCustomValidity(vt[7]);
+          input.reportValidity();
+          return;
+        }
+      }
+      if (manual) {
+        const name = el.querySelector("[data-name]");
+        if (!name.value.trim()) {
+          name.setCustomValidity(t[9]);
+          name.reportValidity();
+          return;
+        }
+        manualRows.push({
+          name: name.value.trim(),
+          results: "1",
+          values: [values],
+        });
+      } else rows[el.dataset.row].values[el.dataset.index] = values;
+    }
+    const old = entry.sets,
+      oldManual = entry.manualSets;
+    if (manual) {
+      entry.manualSets = true;
+      entry.sets = manualRows.length ? manualRows : undefined;
+    } else entry.sets = rows;
+    form.inert = true;
+    if (await save()) {
+      close();
+      render();
+    } else {
+      entry.sets = old;
+      entry.manualSets = oldManual;
+      form.inert = false;
+    }
+  };
+  update();
+  dialog.showModal();
+}
+
 function statView({
+  root,
+  save,
   owner,
   d,
   s,
@@ -861,6 +1118,9 @@ function statView({
   shift,
   weekday,
 }) {
+  const vt = volumeText[locale].split("|"),
+    number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
+    kg = (grams) => number.format(grams / 1000) + " kg";
   const z = setLabels[locale].split("|");
   const w = statWords[locale].split("|"),
     today = stamp(new Date()),
@@ -940,6 +1200,17 @@ function statView({
     },
     { done: 0, skip: 0 },
   );
+  const exercises = [
+    ...new Set(
+      active.flatMap(([, v]) =>
+        (v.sets || [])
+          .filter((r) => r.results.includes("1"))
+          .map((r) => r.name),
+      ),
+    ),
+  ].sort();
+  const exercise = exercises.includes(s.volumeExercise) ? s.volumeExercise : "";
+  const volume = volumeTotal(active, exercise);
   const timed = active.filter(([, v]) => v.seconds > 0),
     seconds = timed.reduce((n, [, v]) => n + v.seconds, 0);
   const time = (n) =>
@@ -954,6 +1225,10 @@ function statView({
   const prev = all.filter(
     (x) => matches(x) && complete(x[1]) && x[0] >= pa && x[0] <= pb,
   ).length;
+  const previousVolume = volumeTotal(
+    all.filter((x) => matches(x) && x[0] >= pa && x[0] <= pb),
+    exercise,
+  );
   let total = 0,
     done = 0,
     idx = -1;
@@ -974,11 +1249,15 @@ function statView({
     const k = stamp(x),
       entry = byDay.get(k),
       group = bucket(x);
-    if (!groups.has(group)) groups.set(group, { x, count: 0, seconds: 0 });
+    if (!groups.has(group))
+      groups.set(group, { x, count: 0, seconds: 0, grams: 0, measured: 0 });
     const g = groups.get(group);
     if (activeLog(entry)) {
       g.count++;
       g.seconds += entry.seconds;
+      const sample = setVolume(entry, exercise);
+      g.grams += sample.grams;
+      g.measured += sample.measured;
     }
     while (history[idx + 1]?.[0] <= k) idx++;
     const plan = history[idx]?.[1][weekday(x)],
@@ -1014,12 +1293,43 @@ function statView({
   html += `<section class="setinfo"><div>${z[4]}<b>${active.length - full}</b></div><div>${z[9]}<b>${logs.length - active.length}</b></div><div>${z[6]}<b>${totals.done + totals.skip ? totals.done + " / " + (totals.done + totals.skip) : "–"}</b></div><div>${z[5]}<b>${totals.done + totals.skip ? totals.skip : "–"}</b></div></section>`;
   const rows = [...groups.values()],
     max = Math.max(1, ...rows.map((g) => (s.time ? g.seconds : g.count)));
+  const maxGrams = Math.max(1, ...rows.map((g) => g.grams));
+  const compact = new Intl.NumberFormat(locale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+  const axis = (x) =>
+    days <= 31
+      ? x.getDate()
+      : days <= 100
+        ? short(x)
+        : days <= 730
+          ? `<span>${month(x)}</span><em>${x.getMonth() + 1}</em>`
+          : x.getFullYear();
+  html += `<section class="volume"><div class="row spread"><h2>${vt[0]}</h2>${select("volumeExercise", [["", vt[3]], ...exercises.map((name) => [name, name])], exercise, vt[3])}</div>
+ <div class="setinfo"><div><strong>${volume.measured ? kg(volume.grams) : "–"}</strong>${mode !== 4 && previousVolume.measured ? `<small>${w[18]} · ${kg(previousVolume.grams)}</small>` : ""}</div>
+ <div>${vt[8]}<b>${volume.reps ? number.format(volume.reps) : "–"}</b></div><div>${vt[4]}<b>${volume.measured} / ${volume.done}</b></div></div>
+ ${volume.measured ? `<div class="plot"><div class="bars ${mode === 3 ? "annual" : ""}" style="min-width:${mode === 3 ? 0 : rows.length * 35}px">${list(rows, (g) => `<div title="${short(g.x)} · ${g.measured ? kg(g.grams) : "–"}"><small>${g.measured ? compact.format(g.grams / 1000) : ""}</small><i style="height:${g.grams ? Math.max(3, (132 * g.grams) / maxGrams) : 3}px"></i><small>${axis(g.x)}</small></div>`)}</div></div>` : `<p>${vt[5]}</p>`}
+ <small>${vt[6]}</small></section>`;
   const ordered = new Map();
   for (const [k, v] of active) {
     const item = ordered.get(v.title) || { count: 0 };
     item.count++;
     item.icon = symbol(v.icon);
     ordered.set(v.title, item);
+    if (v.sets?.some((r) => r.values)) {
+      const peaks = new Map();
+      for (const row of v.sets)
+        row.values?.forEach((value, i) => {
+          if (row.results[i] === "1" && Number.isFinite(value?.kg))
+            peaks.set(row.name, Math.max(value.kg, peaks.get(row.name) || 0));
+        });
+      for (const [name, value] of peaks) {
+        if (!loads.has(name)) loads.set(name, []);
+        loads.get(name).push([k, value]);
+      }
+      continue;
+    }
     for (const note of v.notes) {
       const match = note.match(/^(.+) · (\d+(?:[.,]\d+)?) kg(?: |$)/);
       if (!match) continue;
@@ -1041,7 +1351,7 @@ function statView({
    rows,
    (g) => {
      const n = s.time ? g.seconds : g.count;
-     return `<div title="${short(g.x)} · ${s.time ? time(n) : n}"><small>${n ? (s.time ? Math.round(n / 60) || "<1" : n) : ""}</small><i style="height:${n ? Math.max(3, (132 * n) / max) : 3}px"></i><small>${days <= 31 ? g.x.getDate() : days <= 100 ? short(g.x) : days <= 730 ? `<span>${month(g.x)}</span><em>${g.x.getMonth() + 1}</em>` : g.x.getFullYear()}</small></div>`;
+     return `<div title="${short(g.x)} · ${s.time ? time(n) : n}"><small>${n ? (s.time ? Math.round(n / 60) || "<1" : n) : ""}</small><i style="height:${n ? Math.max(3, (132 * n) / max) : 3}px"></i><small>${axis(g.x)}</small></div>`;
    },
  )}</div></div></section><section><h2>${w[12]}</h2>${
    list(
@@ -1062,7 +1372,7 @@ function statView({
       points.length === 1 ? 300 : 10 + (580 * i) / (points.length - 1),
       high === low ? 70 : 130 - (120 * (v - low)) / (high - low),
     ]);
-    html += `<section><div class="row spread"><h2>${w[19]}</h2>${select(
+    html += `<section><div class="row spread"><h2>${vt[9]}</h2>${select(
       "exercise",
       [...loads.keys()].map((x) => [x, x]),
       key,
@@ -1071,7 +1381,34 @@ function statView({
   }
   return (
     html +
-    `<h2>${t[34]}</h2><div class="log-grid">${list(logs.reverse(), ([k, v]) => `<section><small>${k} · ${v.seconds ? time(v.seconds) : "–"}</small><h3>${badge(v, z)} ${symbol(v.icon)} ${esc(v.title)}</h3>${v.sets ? `<details><summary>${z[6]} · ${counts(v).done}/${counts(v).done + counts(v).skip}</summary>${list(v.sets, (r) => `<p>${esc(r.name)} · ${list([...r.results], (n) => (n === "1" ? "✓ " : "× "))}</p>`)}</details>` : ""}${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`) || w[17]}</div></div>`
+    `<h2>${t[34]}</h2><div class="log-grid">${
+      list(
+        logs.reverse(),
+        ([k, v]) =>
+          `<section><small>${k} · ${v.seconds ? time(v.seconds) : "–"}</small><h3>${badge(v, z)} ${symbol(v.icon)} ${esc(v.title)}</h3>${setVolume(v).measured ? `<b class="tonnage">${vt[0]} · ${kg(setVolume(v).grams)}</b>` : ""}${
+            v.sets
+              ? `<details><summary>${z[6]} · ${counts(v).done}/${counts(v).done + counts(v).skip}</summary>${list(
+                  v.sets,
+                  (r) =>
+                    `<p>${esc(r.name)} · ${list([...r.results], (n, i) => {
+                      if (n === "0") return "× ";
+                      const data = r.values?.[i];
+                      return (
+                        "✓ " +
+                        [
+                          data?.reps != null ? number.format(data.reps) : "",
+                          data?.kg != null ? kg(data.kg * 1000) : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" × ") +
+                        " "
+                      );
+                    })}</p>`,
+                )}</details>`
+              : ""
+          }${!v.sets?.length || counts(v).done ? btn("✎ " + (setVolume(v).measured < counts(v).done || !v.sets?.length ? presetLabels[locale].split("|")[1] + " · " : "") + vt[0], () => editVolume({ root, entry: v, key: k, t, locale, save, render }), "edit-volume") : ""}${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`,
+      ) || w[17]
+    }</div></div>`
   );
 }
 class Panel extends HTMLElement {
@@ -1153,6 +1490,7 @@ class Panel extends HTMLElement {
       type: "",
       time: false,
       exercise: "",
+      volumeExercise: "",
     };
     async function save(extra = {}) {
       estimates = null;
@@ -1181,6 +1519,7 @@ class Panel extends HTMLElement {
           d = x;
           stats.type = "";
           stats.exercise = "";
+          stats.volumeExercise = "";
           filter = "";
           session = null;
           await commit();
@@ -1298,8 +1637,8 @@ class Panel extends HTMLElement {
       const rows = (item) =>
         list(
           item.rows,
-          ([name, s, r], i) =>
-            `<div class="row line"><small>${pad(i + 1)}</small><div class="grow">${esc(name)}</div><b>${s} × ${esc(r)}</b></div>`,
+          ([name, s, r, preset], i) =>
+            `<div class="row line"><small>${pad(i + 1)}</small><div class="grow">${esc(name)}${preset?.kg ? `<br><small>${esc(preset.kg)} kg${plannedLoad(item.rows[i], locale) ? " · Σ " + plannedLoad(item.rows[i], locale) : ""}</small>` : ""}</div><b>${s} × ${esc(r)}</b></div>`,
         );
       const iconLabel = {
         pl: "Ikona",
@@ -1340,14 +1679,7 @@ class Panel extends HTMLElement {
           ...(s ? { sets, sectionTimes: recordedSections(s) } : {}),
           seconds: s && s.results.includes(1) ? elapsed() : 0,
           notes: s
-            ? s.notes
-                .map((n, i) =>
-                  sets[i].results.includes("1") ? n : { ...n, kg: "" },
-                )
-                .filter((n) => n.kg || n.text)
-                .map(
-                  (n) => n.name + " · " + (n.kg ? n.kg + " kg " : "") + n.text,
-                )
+            ? s.notes.filter((n) => n.text).map((n) => n.name + " · " + n.text)
             : [],
         };
         if (s?.summary?.trim())
@@ -1377,6 +1709,7 @@ class Panel extends HTMLElement {
         const now = Date.now();
         session = {
           ...copy,
+          entries: Array.isArray(copy.entries) ? copy.entries : [],
           results: Array.isArray(copy.results)
             ? copy.results.slice(0, copy.index).map((n) => (n === 0 ? 0 : 1))
             : Array(copy.index).fill(1),
@@ -1408,6 +1741,7 @@ class Panel extends HTMLElement {
           notes,
           index: 0,
           results: [],
+          entries: [],
           setMs: 0,
           setStart: Date.now(),
           hold: false,
@@ -1564,13 +1898,21 @@ ${list(plan, (k, i) => {
           "</div>";
       }
       if (page === 4) {
+        const vt = volumeText[locale].split("|");
+        const presetField = (r, key, label) =>
+          `<label>${label}<input data-default="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" placeholder="${key === "reps" ? suggestedReps(r[2]) : ""}" value="${esc(r[3]?.[key])}" data-f="${
+            fields.push((value) => {
+              r[3] ??= {};
+              r[3][key] = value.trim();
+            }) - 1
+          }"></label>`;
         html += `<div class="row spread"><h1>${t[13]}</h1>${owner}</div><section>${field(t[13], draft.section, (v) => (draft.section = v))}${field(t[12], draft.name, (v) => (draft.name = v))}<h3>${iconLabel}</h3>${picker(
           symbol(draft.icon),
           (choice) => {
             draft.icon = choice;
             render();
           },
-        )}</section>${list(draft.rows, (r, i) => `<section>${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number")}${field(t[11], r[2], (v) => (r[2] = v))}</div><div class="row">${controls(draft.rows, i)}</div></section>`)}
+        )}<p><small>${vt[6]}</small></p></section>${list(draft.rows, (r, i) => `<section data-row="${i}">${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number")}${field(t[11], r[2], (v) => (r[2] = v))}</div><div class="preset"><div class="row spread"><b>${presetLabels[locale].split("|")[0]}</b><output data-total="${{ pl: "Suma", en: "Total", fr: "Total", it: "Totale", de: "Summe", es: "Total", pt: "Total" }[locale]}" title="${vt[0]}">${plannedLoad(r, locale)}</output></div><div class="row">${presetField(r, "kg", vt[1])}${presetField(r, "reps", vt[2])}</div></div><div class="row">${controls(draft.rows, i)}</div></section>`)}
 ${btn(
   "+ " + t[9],
   () => {
@@ -1583,6 +1925,17 @@ ${btn(
           t[14],
           () => {
             for (let input of root.querySelectorAll("input")) {
+              if (input.dataset.default) {
+                input.setCustomValidity(
+                  Number.isNaN(
+                    amount(input.value, input.dataset.default === "kg"),
+                  )
+                    ? vt[7]
+                    : "",
+                );
+                if (!input.reportValidity()) return;
+                continue;
+              }
               input.required = true;
               if (!input.reportValidity() || !input.value.trim()) {
                 input.focus();
@@ -1605,6 +1958,30 @@ ${btn(
           x = steps[i],
           v = sections[x.p];
         const { target } = setTiming(x.reps);
+        const vt = volumeText[locale].split("|");
+        const draftSet = (session.entries[i] ??= defaultSet(
+          v.rows[x.row],
+          x.note.kg,
+        ));
+        const input = (key, label) =>
+          `<label>${label}<input data-set="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" data-f="${
+            fields.push((value) => {
+              draftSet[key] = value;
+            }) - 1
+          }" value="${esc(draftSet[key])}"></label>`;
+        const checkInputs = () => {
+          for (const el of root.querySelectorAll("[data-set]")) {
+            const invalid = Number.isNaN(
+              amount(el.value, el.dataset.set === "kg"),
+            );
+            el.setCustomValidity(invalid ? vt[7] : "");
+            if (invalid) {
+              el.reportValidity();
+              return false;
+            }
+          }
+          return true;
+        };
         const jump = (index) => {
           trackSection(session);
           session.index = index;
@@ -1616,6 +1993,7 @@ ${btn(
         };
         const advance = async (ok, rest = false) => {
           if (rest && !confirm(z[3] + "?")) return;
+          if (ok && !checkInputs()) return;
           session.results[i] = ok;
           if (!rest && steps[i + 1]) return jump(i + 1);
           while (session.results.length < steps.length) session.results.push(0);
@@ -1634,6 +2012,7 @@ ${btn(
             d.paused = {
               icon: session.icon,
               results: [...session.results],
+              entries: structuredClone(session.entries),
               sectionMs: [...session.sectionMs],
               unmeasuredThrough: session.unmeasuredThrough,
               setMs: session.setMs,
@@ -1738,6 +2117,7 @@ ${btn(
    !running,
    z[8],
  )}</div></div>
+          ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}</div>` : ""}
           <div class="row">${btn(
             "←",
             () => {
@@ -1763,7 +2143,7 @@ ${btn(
           )}</div>
           ${
             running
-              ? `<section>${field("kg", x.note.kg, (val) => (x.note.kg = val))}
+              ? `<section>
           ${noteField(t[18], x.note.text, (val) => (x.note.text = val), fields)}
           <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
               : ""
@@ -1790,6 +2170,8 @@ ${btn(
       }
       if (page === 2)
         html += statView({
+          root,
+          save,
           owner,
           d,
           s: stats,
@@ -1868,12 +2250,23 @@ ${
       root.querySelector("main").oninput = (e) => {
         if (e.target.hasAttribute("data-f"))
           fields[e.target.dataset.f](e.target.value);
+        const card = e.target.closest("[data-row]");
+        if (page === 4 && card) {
+          const row = draft.rows[card.dataset.row];
+          card.querySelector("output").textContent = plannedLoad(row, locale);
+          card.querySelector('[data-default="reps"]').placeholder =
+            suggestedReps(row[2]);
+          e.target.setCustomValidity("");
+        }
+        if (e.target.dataset.set) e.target.setCustomValidity("");
       };
       root.querySelector("main").onchange = (e) => {
         let el = e.target;
         if (el.dataset.stat) {
           const key = el.dataset.stat;
           stats[key] = key === "mode" ? Number(el.value) : el.value;
+          if (key !== "volumeExercise" && key !== "exercise")
+            stats.volumeExercise = "";
           if (key === "mode") stats.anchor = stamp(new Date());
           render();
           return;

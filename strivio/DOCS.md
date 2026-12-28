@@ -24,6 +24,10 @@ Dictation is off by default. In Settings, choose Allow and enable dictation and 
 
 Whole workout starts with all sections collapsed. Expand any headings to see their exercises. Current section stays expanded. Choose minimum, average (default) or maximum in Settings. Estimates use your own completed sections with the same variant and exercise definitions, excluding workout pauses. If you have only partial runs, > marks the recorded partial time. The daily total appears when all sections have data. Old multi-section workouts cannot provide reliable individual times.
 
+### Training volume
+
+In Sections, edit an exercise and set its optional weight in kg and total reps per set. The preview sums all planned sets. During a workout you can override each set without changing the plan. Statistics sum weight times reps for completed sets with both values. Filter by exercise or correct values in History. Enter the combined load lifted in one repetition and total repetitions across both sides. Body weight is not added automatically.
+
 ## Polski
 
 Uruchom aplikację i otwórz interfejs WWW. Możesz włączyć widoczność na pasku bocznym.
@@ -53,3 +57,11 @@ Pasek pod minutnikiem pokazuje postęp całej serii, w tym obu stron ćwiczenia.
 W podglądzie „Cały trening” rozwiń wybrane sekcje. „Bieżąca sekcja” pokazuje ćwiczenia od razu. W Ustawieniach w polu „Czas sekcji” wybierz minimum, średnią (domyślnie) lub maksimum.
 
 Szacunek obejmuje Twoje pełne wykonania tej samej sekcji, wariantu i zestawu ćwiczeń. Czas obejmuje przerwy między seriami, z wyłączeniem pauzy całego treningu. Przy samych częściowych wykonaniach znak > wskazuje, że na całą sekcję warto zarezerwować więcej czasu. Całkowicie pominięte sekcje nie wpływają na wynik. Suma w planie dnia pojawia się po zebraniu pomiarów dla wszystkich sekcji. Starszy trening można wykorzystać, jeśli zapisane serie odpowiadają jednoznacznie jednej sekcji.
+
+### Objętość treningowa
+
+W Sekcjach wybierz Edytuj. W każdym ćwiczeniu możesz raz ustawić ciężar i liczbę powtórzeń w polach „Domyślnie na serię”. Suma dotyczy wszystkich zaplanowanych serii ćwiczenia. Przy jednoznacznej liczbie powtórzeń możesz zostawić drugie pole puste. Przy zakresie 10–12 podaj własną wartość domyślną.
+
+Wpisz ciężar podnoszony w jednym powtórzeniu. Przy jednoczesnym wyciskaniu dwóch hantli po 5 kg wpisz 10 kg. Przy uginaniu naprzemiennym po 10 razy każdą ręką z hantlem 5 kg wpisz 5 kg i 20 powtórzeń. Masa ciała nie jest dodawana automatycznie.
+
+W treningu możesz zmienić wynik pojedynczej serii. Statystyki sumują ciężar × powtórzenia w wykonanych seriach z obiema wartościami. Serie pominięte nie są wliczane. W historii wybierz „Objętość treningowa”, aby uzupełnić dane. Nowe ustawienia ćwiczenia nie zmieniają poprzednich wyników.
