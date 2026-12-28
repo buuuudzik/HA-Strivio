@@ -211,9 +211,8 @@ function validPause(s) {
         s.results.length !== s.index ||
         !s.results.every((n) => n === 0 || n === 1))) ||
     [s.extra, s.firstExtra].some(
-      (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 0),
+      (v) => v !== undefined && !Number.isSafeInteger(v),
     ) ||
-    (s.firstExtra || 0) > (s.extra || 0) ||
     (s.setMs !== undefined && (!Number.isFinite(s.setMs) || s.setMs < 0)) ||
     !Number.isFinite(s.ms) ||
     s.ms < 0 ||
@@ -790,7 +789,19 @@ main.narrow.section-editor{display:flex;flex-direction:column;min-height:100%;pa
 .section-editor .edit-content{padding-bottom:16px}
 .section-editor .edit-content :is(input,button,summary){scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom))}
 .editor-actions{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;margin-top:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:white;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #14254514}
-.editor-actions button{min-height:46px;padding-inline:20px}
+.editor-actions button{min-height:46px;padding-inline:18px}
+.editor-actions .add-exercise{color:#1847bd;background:#e6eeff}
+details[data-row]{padding:0 16px;scroll-margin-top:12px}
+details[data-row]>summary{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 0;list-style:none}
+details[data-row]>summary::-webkit-details-marker{display:none}
+details[data-row]>summary::after{content:"";width:8px;height:8px;flex:none;border:solid #3454a6;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px 0}
+details[data-row][open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+details[data-row][open]>summary{border-bottom:1px solid #e4eaf6;margin-bottom:12px}
+details[data-row]>summary b{padding:7px 9px;border-radius:11px;color:#2456da;background:#eaf0ff;font-size:13px}
+details[data-row]>summary small{display:block;font-weight:500}
+details[data-row]>.row:last-child{padding-bottom:14px}
+@container(max-width:500px){.editor-actions{gap:6px;padding-inline:6px}.editor-actions button{font-size:13px;padding-inline:8px}.editor-actions .cta{flex:1 0 auto}.editor-actions .add-exercise{flex:1 1 auto}}
+
 .week{gap:4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:14px 0 18px}
 .week button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:10px 0;min-height:84px;border:1px solid #dfe6f2}
 .week b{font-size:21px;line-height:1.15}
@@ -905,6 +916,8 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .time-preview{text-align:center;background:linear-gradient(130deg,#142545,#29488a);border-radius:18px;padding:16px 12px;color:#fff;margin:16px 0}
 .time-preview small{color:#dae5ff}.time-preview output{font-size:clamp(23px,7vw,34px);font-weight:800;font-variant-numeric:tabular-nums;color:#cefb69}
 .time-preview button{background:white;color:#193568;padding:8px;font-size:14px}.time-preview b{font-variant-numeric:tabular-nums}
+.timer-mode{display:flex;gap:4px;padding:4px;border-radius:16px;background:#edf2fa;margin-top:14px}.timer-mode button{flex:1;background:transparent}.timer-mode [aria-pressed=true]{background:white;color:#1746be;box-shadow:0 2px 6px #15294b1a}
+.work-end{display:grid;gap:12px;justify-items:start;margin:16px 0}.work-end .wide{margin:0}.work-end .danger{padding-inline:18px}
 .timer-editor .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.quick button{padding:4px;font-size:13px}.quick [aria-pressed=true]{background:#2456da;color:white}
 `;
 const setLabels = {
@@ -946,13 +959,13 @@ function setTiming(text) {
   return { target: targetSeconds(text) };
 }
 const alarmText = {
-  pl: "Alarm po zakończeniu minutnika|Odsłuchaj|Wydłuż serię|Dodatkowy czas|Tylko w tej serii. Na czas edycji minutnik jest wstrzymany.|Dźwięk niedostępny. Sprawdź ustawienia przeglądarki.",
-  en: "Alarm when countdown ends|Preview|Extend set|Extra time|Only for this set. Countdown paused while editing.|Sound unavailable. Check your browser settings.",
-  de: "Alarm bei Timerende|Anhören|Satz verlängern|Zusatzzeit|Nur für diesen Satz. Timer während der Bearbeitung pausiert.|Ton nicht verfügbar. Browsereinstellungen prüfen.",
-  es: "Alarma al terminar|Escuchar|Ampliar serie|Tiempo extra|Solo esta serie. Temporizador en pausa durante la edición.|Audio no disponible. Revisa el navegador.",
-  fr: "Alarme de fin du minuteur|Écouter|Prolonger la série|Temps supplémentaire|Pour cette série uniquement. Minuteur en pause pendant la modification.|Son indisponible. Vérifiez le navigateur.",
-  it: "Allarme a fine timer|Ascolta|Prolunga serie|Tempo aggiuntivo|Solo questa serie. Timer in pausa durante la modifica.|Audio non disponibile. Controlla il browser.",
-  pt: "Alarme no fim do temporizador|Ouvir|Prolongar série|Tempo extra|Só nesta série. Temporizador em pausa durante a edição.|Som indisponível. Verifica o navegador.",
+  pl: "Alarm po zakończeniu minutnika|Odsłuchaj|Zmień czas serii|Skróć/Wydłuż|Tylko w tej serii. Na czas edycji minutnik jest wstrzymany.|Dźwięk niedostępny. Sprawdź ustawienia przeglądarki.",
+  en: "Alarm when countdown ends|Preview|Adjust set time|Shorten/Extend|Only for this set. Countdown paused while editing.|Sound unavailable. Check your browser settings.",
+  de: "Alarm bei Timerende|Anhören|Satzzeit ändern|Kürzen/Verlängern|Nur für diesen Satz. Timer während der Bearbeitung pausiert.|Ton nicht verfügbar. Browsereinstellungen prüfen.",
+  es: "Alarma al terminar|Escuchar|Ajustar duración|Acortar/Ampliar|Solo esta serie. Temporizador en pausa durante la edición.|Audio no disponible. Revisa el navegador.",
+  fr: "Alarme de fin du minuteur|Écouter|Durée de la série|Raccourcir/Prolonger|Pour cette série uniquement. Minuteur en pause pendant la modification.|Son indisponible. Vérifiez le navigateur.",
+  it: "Allarme a fine timer|Ascolta|Durata della serie|Accorcia/Prolunga|Solo questa serie. Timer in pausa durante la modifica.|Audio non disponibile. Controlla il browser.",
+  pt: "Alarme no fim do temporizador|Ouvir|Ajustar duração|Encurtar/Prolongar|Só nesta série. Temporizador em pausa durante a edição.|Som indisponível. Verifica o navegador.",
 };
 function timerAudio() {
   let ctx;
@@ -988,15 +1001,21 @@ function timerAudio() {
 function timerTarget(s) {
   const { target, half, min } = setTiming(s.steps[s.index].reps);
   return {
-    target: target ? target + (s.extra || 0) : 0,
-    split: half ? half + (s.firstExtra || 0) : 0,
+    target: target ? Math.max(half ? 2 : 1, target + (s.extra || 0)) : 0,
+    split: half
+      ? Math.max(
+          1,
+          Math.min(target + (s.extra || 0) - 1, half + (s.firstExtra || 0)),
+        )
+      : 0,
     min,
   };
 }
-function extendSet(s, delta) {
+function adjustSet(s, delta) {
   const { target } = timerTarget(s);
-  if (!target || !Number.isInteger(delta) || delta <= 0) return;
-  const { side } = setTime(s);
+  if (!target || !Number.isInteger(delta) || !delta) return;
+  const { side, value } = setTime(s);
+  if (delta < 0 && value + delta < 1) return;
   s.setMs = Math.min(s.setMs, target * 1000);
   if (side === 1) s.firstExtra = (s.firstExtra || 0) + delta;
   s.extra = (s.extra || 0) + delta;
@@ -1008,32 +1027,44 @@ function editTimer(root, s, labels, t, render) {
   if (!paused) s.setMs += Date.now() - s.setStart;
   s.hold = true;
   const { value } = setTime(s);
-  let extra = 30;
+  let extra = 30,
+    sign = 1;
+  const [shorter, longer] = labels[3].split("/");
   dialog.className = "timer-editor";
   dialog.setAttribute("aria-label", labels[2]);
   dialog.innerHTML = `<h2>${labels[2]}</h2><small>${esc(s.steps[s.index].name)}</small>
- <div class="time-preview"><small>${labels[3]}</small><div class="row spread"><button type="button" data-plus="-5">−5 s</button><output></output><button type="button" data-plus="5">+5 s</button></div><b></b></div>
+ <div class="timer-mode"><button data-sign="-1" ${value < 2 ? "disabled" : ""}>${shorter}</button><button data-sign="1">${longer}</button></div>
+ <div class="time-preview"><div class="row spread"><button type="button" data-plus="-5">−5 s</button><output></output><button type="button" data-plus="5">+5 s</button></div><b></b></div>
  <div class="quick">${list([15, 30, 60, 120], (n) => `<button type="button" data-time="${n}">+${n < 60 ? n + " s" : n / 60 + " min"}</button>`)}</div>
  <p><small>${labels[4]}</small></p><div class="row"><button class="grow" data-cancel>${t[41]}</button><button class="grow cta" data-apply></button></div>`;
   root.append(dialog);
   const update = () => {
-    dialog.querySelector("output").textContent = "+" + duration(extra);
+    const limit = sign < 0 ? value - 1 : 3600;
+    const prefix = sign < 0 ? "−" : "+";
+    extra = Math.max(1, Math.min(extra, limit));
+    dialog.querySelector("output").textContent = prefix + duration(extra);
     dialog.querySelector("b").textContent =
-      duration(value) + " → " + duration(value + extra);
+      duration(value) + " → " + duration(value + sign * extra);
     dialog.querySelector("[data-apply]").textContent =
-      t[8] + " " + duration(extra);
-    for (const button of dialog.querySelectorAll("[data-time]"))
-      button.setAttribute(
-        "aria-pressed",
-        Number(button.dataset.time) === extra,
-      );
-    for (const button of dialog.querySelectorAll("[data-plus]"))
-      button.disabled =
-        extra + Number(button.dataset.plus) < 5 ||
-        extra + Number(button.dataset.plus) > 3600;
+      (sign < 0 ? shorter : longer) + " " + duration(extra);
+    for (const b of dialog.querySelectorAll("[data-sign]"))
+      b.setAttribute("aria-pressed", Number(b.dataset.sign) === sign);
+    for (const b of dialog.querySelectorAll("[data-time]")) {
+      const n = Number(b.dataset.time);
+      b.disabled = n > limit;
+      b.setAttribute("aria-pressed", n === extra);
+      b.textContent = prefix + (n < 60 ? n + " s" : n / 60 + " min");
+    }
+    for (const button of dialog.querySelectorAll("[data-plus]")) {
+      const n = Number(button.dataset.plus);
+      const next = Math.max(1, Math.min(limit, extra + n));
+      button.disabled = next === extra;
+      button.textContent =
+        (n < 0 ? "−" : "+") + (Math.abs(next - extra) || 5) + " s";
+    }
   };
   function finish(apply) {
-    if (apply) extendSet(s, extra);
+    if (apply) adjustSet(s, sign * extra);
     s.hold = paused;
     s.setStart = Date.now();
     dialog.close();
@@ -1050,6 +1081,11 @@ function editTimer(root, s, labels, t, render) {
     if (!b) return;
     if (b.hasAttribute("data-apply")) return finish(true);
     if (b.hasAttribute("data-cancel")) return finish(false);
+    if (b.dataset.sign) {
+      sign = Number(b.dataset.sign);
+      update();
+      return;
+    }
     extra = b.dataset.time
       ? Number(b.dataset.time)
       : extra + Number(b.dataset.plus);
@@ -1935,6 +1971,7 @@ class Panel extends HTMLElement {
       page = 0,
       date = new Date(),
       draft,
+      revealRow,
       key,
       session,
       preview = 1,
@@ -2111,6 +2148,7 @@ class Panel extends HTMLElement {
         draft = k
           ? structuredClone(d.items[k])
           : { section: filter, name: "", rows: [["", 1, ""]] };
+        revealRow = k ? null : draft.rows[0];
         key = copy ? null : k;
         go(4);
       };
@@ -2392,7 +2430,18 @@ ${list(plan, (k, i) => {
           ) +
           "</div>";
       }
+      const describeRow = (r) =>
+        r[2].trim()
+          ? [r[1] + " × " + r[2], r[3]?.kg ? r[3].kg + " kg" : ""]
+              .filter(Boolean)
+              .join(" · ")
+          : "";
       if (page === 4) {
+        const expanded = new Set(
+          [...root.querySelectorAll("details[data-row][open]")].map(
+            (el) => el.exerciseRow,
+          ),
+        );
         const vt = volumeText[locale].split("|");
         const h = exerciseTips[locale];
         const presetField = (r, key, label, i) =>
@@ -2408,33 +2457,38 @@ ${list(plan, (k, i) => {
             draft.icon = choice;
             render();
           },
-        )}<p><small>${h[12]}</small></p></section>${list(draft.rows, (r, i) => `<section data-row="${i}">${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row exercise-goal">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number", h[0])}${field(t[11], r[2], (v) => (r[2] = v), "text", h[1])}</div><div class="preset"><div class="row spread"><b>${presetLabels[locale].split("|")[0]}</b><output data-total="${{ pl: "Suma", en: "Total", fr: "Total", it: "Totale", de: "Summe", es: "Total", pt: "Total" }[locale]}" title="${vt[0]}">${plannedLoad(r, locale)}</output></div><div class="row">${presetField(r, "kg", h[2], i)}${presetField(r, "reps", h[3], i)}</div><small class="hint" id="hint-${i}">${exerciseHint(r[2], locale)}</small>${exerciseExample(locale)}</div><div class="row">${controls(draft.rows, i)}</div></section>`)}
-${btn(
-  "+ " + t[9],
-  () => {
-    draft.rows.push(["", 1, ""]);
-    render();
-  },
-  "wide",
-)}
+        )}<p><small>${h[12]}</small></p></section>${list(draft.rows, (r, i) => `<details data-row="${i}" ${expanded.has(r) || r === revealRow ? "open" : ""}><summary><b>${pad(i + 1)}</b><span class="grow"><span class="row-title">${esc(r[0].trim() || t[9])}</span><small>${esc(describeRow(r))}</small></span></summary>${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row exercise-goal">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number", h[0])}${field(t[11], r[2], (v) => (r[2] = v), "text", h[1])}</div><div class="preset"><div class="row spread"><b>${presetLabels[locale].split("|")[0]}</b><output data-total="${{ pl: "Suma", en: "Total", fr: "Total", it: "Totale", de: "Summe", es: "Total", pt: "Total" }[locale]}" title="${vt[0]}">${plannedLoad(r, locale)}</output></div><div class="row">${presetField(r, "kg", h[2], i)}${presetField(r, "reps", h[3], i)}</div><small class="hint" id="hint-${i}">${exerciseHint(r[2], locale)}</small>${exerciseExample(locale)}</div><div class="row">${controls(draft.rows, i)}</div></details>`)}
 </div><div class="editor-actions">${btn(t[41], () => go(1))}${btn(
+          "+ " + t[9],
+          () => {
+            revealRow = ["", 1, ""];
+            draft.rows.push(revealRow);
+            render();
+            const card = root.querySelector("details[data-row]:last-child");
+            card.querySelector("input").focus({ preventScroll: true });
+            card.scrollIntoView({ block: "start", behavior: "instant" });
+          },
+          "add-exercise",
+        )}${btn(
           t[14],
           () => {
             for (let input of root.querySelectorAll("input")) {
-              if (input.dataset.default) {
-                input.setCustomValidity(
+              const optional = !!input.dataset.default;
+              input.required = !optional;
+              input.setCustomValidity(
+                optional &&
                   Number.isNaN(
                     amount(input.value, input.dataset.default === "kg"),
                   )
-                    ? vt[7]
-                    : "",
-                );
-                if (!input.reportValidity()) return;
-                continue;
-              }
-              input.required = true;
-              if (!input.reportValidity() || !input.value.trim()) {
-                input.focus();
+                  ? vt[7]
+                  : "",
+              );
+              if (!input.validity.valid || (!optional && !input.value.trim())) {
+                const card = input.closest("details[data-row]");
+                if (card) card.open = true;
+                input.focus({ preventScroll: true });
+                input.scrollIntoView({ block: "center" });
+                input.reportValidity();
                 return;
               }
             }
@@ -2626,7 +2680,7 @@ ${btn(
  )}${
    target
      ? btn(
-         choiceSvg('<path d="M12 5v14M5 12h14" stroke-width="2.5"/>'),
+         choiceSvg('<path d="M12 3v12M6 9h12M6 20h12" stroke-width="2.5"/>'),
          () => {
            panel.stopSpeech?.();
            editTimer(root, session, alarmText[locale].split("|"), t, render);
@@ -2668,7 +2722,7 @@ ${btn(
           <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
               : ""
           }
-          ${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
+          <div class="work-end">${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
           ${btn(
             t[41],
             async () => {
@@ -2683,7 +2737,7 @@ ${btn(
             },
             "danger",
           )}
-          </div>
+          </div></div>
           <section class="outline"><div class="tabs">${list([1, 0], (m) => '<button type="button" data-mode="' + m + '" class="' + (preview === m ? "cta" : "") + '">' + l[m] + "</button>")}</div>
           <div class="preview-body">${overview()}</div><div class="mobile-preview">${btn("↑ " + t[19], () => (panel.scrollTop = 0))}</div></section></div>`;
         panel.togglePreview = toggle;
@@ -2779,6 +2833,11 @@ ${
             : "<main>") +
         html +
         "</main>";
+      if (page === 4) {
+        for (const el of root.querySelectorAll("details[data-row]"))
+          el.exerciseRow = draft.rows[el.dataset.row];
+        revealRow = null;
+      }
       if (page === 5) {
         focusExercise();
         panel.tick();
@@ -2803,6 +2862,8 @@ ${
         const card = e.target.closest("[data-row]");
         if (page === 4 && card) {
           const row = draft.rows[card.dataset.row];
+          card.querySelector(".row-title").textContent = row[0].trim() || t[9];
+          card.querySelector("summary small").textContent = describeRow(row);
           card.querySelector("output").textContent = plannedLoad(row, locale);
           card.querySelector('[data-default="reps"]').placeholder =
             suggestedReps(row[2]) || exerciseTips[locale][14];
