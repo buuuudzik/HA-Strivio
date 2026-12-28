@@ -210,6 +210,10 @@ function validPause(s) {
       (!Array.isArray(s.results) ||
         s.results.length !== s.index ||
         !s.results.every((n) => n === 0 || n === 1))) ||
+    [s.extra, s.firstExtra].some(
+      (v) => v !== undefined && (!Number.isSafeInteger(v) || v < 0),
+    ) ||
+    (s.firstExtra || 0) > (s.extra || 0) ||
     (s.setMs !== undefined && (!Number.isFinite(s.setMs) || s.setMs < 0)) ||
     !Number.isFinite(s.ms) ||
     s.ms < 0 ||
@@ -547,6 +551,198 @@ function dictationPreferences(uid, changed) {
   };
 }
 
+const choiceIcons = {
+  mode: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/>',
+  type: '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+  lang: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  "estimate-mode":
+    '<circle cx="12" cy="13" r="8"/><path d="M10 2h4m-2 0v3m6 2 2-2m-8 8 3-4"/>',
+  add: '<path d="M3 5h11M3 12h8m-8 7h8m6-8v10m-5-5h10"/>',
+  exercise: '<path d="M2 10v4m3-8v12m3-10v8M8 12h8m0-4v8m3-10v12m3-8v4"/>',
+};
+function choiceSvg(content) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${content}</svg>`;
+}
+function attachChoices(root) {
+  let closeMenu;
+  for (const select of root.querySelectorAll("select")) {
+    const key = select.id || select.dataset.stat;
+    const label =
+      select.getAttribute("aria-label") ||
+      select.closest("label")?.firstChild?.textContent ||
+      select.options[0]?.textContent ||
+      "";
+    const trigger = document.createElement("button");
+    const id = "choices-" + key;
+    trigger.type = "button";
+    trigger.className = "choice";
+    trigger.dataset.choice = key;
+    trigger.setAttribute("role", "combobox");
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    const text = select.selectedOptions[0]?.textContent || "";
+    trigger.setAttribute(
+      "aria-label",
+      label === text ? text : label + " · " + text,
+    );
+    trigger.innerHTML =
+      choiceSvg(choiceIcons[key] || choiceIcons.exercise) +
+      "<span>" +
+      esc(text) +
+      "</span>" +
+      choiceSvg('<path d="m6 9 6 6 6-6"/>');
+    select.hidden = true;
+    const labelEl = select.closest("label");
+    if (labelEl) {
+      labelEl.htmlFor = id + "-button";
+      trigger.id = labelEl.htmlFor;
+      labelEl.after(trigger);
+    } else select.after(trigger);
+    let menu,
+      index,
+      search = "",
+      last = 0;
+    function position() {
+      const r = trigger.getBoundingClientRect(),
+        vw = document.documentElement.clientWidth,
+        vh = window.innerHeight;
+      if (r.bottom < 0 || r.top > vh) return closeMenu?.();
+      const width = Math.min(vw - 20, Math.max(r.width, 232)),
+        below = vh - r.bottom - 16,
+        above = r.top - 16;
+      const up =
+        below < Math.min(320, select.options.length * 44 + 14) && above > below;
+      Object.assign(menu.style, {
+        width: width + "px",
+        maxHeight: Math.max(52, Math.min(320, up ? above : below)) + "px",
+        left: Math.max(10, Math.min(vw - width - 10, r.left)) + "px",
+        top: up ? "auto" : r.bottom + 6 + "px",
+        bottom: up ? vh - r.top + 6 + "px" : "auto",
+      });
+    }
+    function point(i) {
+      index = Math.max(0, Math.min(menu.children.length - 1, i));
+      const node = menu.children[index];
+      menu.querySelector(".point")?.classList.remove("point");
+      node.classList.add("point");
+      trigger.setAttribute("aria-activedescendant", node.id);
+      if (node.offsetTop < menu.scrollTop) menu.scrollTop = node.offsetTop - 5;
+      else if (
+        node.offsetTop + node.offsetHeight >
+        menu.scrollTop + menu.clientHeight
+      )
+        menu.scrollTop =
+          node.offsetTop + node.offsetHeight - menu.clientHeight + 5;
+    }
+    function choose(i) {
+      const changed = i !== select.selectedIndex;
+      closeMenu();
+      trigger.focus({ preventScroll: true });
+      if (changed) {
+        select.selectedIndex = i;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    function open() {
+      if (menu) return;
+      closeMenu?.();
+      trigger.focus({ preventScroll: true });
+      menu = document.createElement("div");
+      menu.className = "choice-menu";
+      menu.id = id;
+      menu.setAttribute("role", "listbox");
+      menu.setAttribute("aria-label", label);
+      menu.setAttribute("popover", "manual");
+      menu.innerHTML = list(
+        [...select.options],
+        (o, i) =>
+          `<div role="option" aria-selected="${o.selected}" id="${id}-${i}" data-index="${i}"><span>${esc(o.textContent)}</span>${o.selected ? choiceSvg('<path d="m5 12 4 4L19 6"/>') : ""}</div>`,
+      );
+      root.append(menu);
+      menu.showPopover?.();
+      trigger.setAttribute("aria-controls", id);
+      trigger.setAttribute("aria-expanded", "true");
+      position();
+      point(select.selectedIndex);
+      const controller = new AbortController(),
+        opts = { signal: controller.signal };
+      closeMenu = () => {
+        controller.abort();
+        menu.remove();
+        menu = null;
+        closeMenu = null;
+        search = "";
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.removeAttribute("aria-activedescendant");
+        trigger.removeAttribute("aria-controls");
+      };
+      const outside = (e) => {
+        if (
+          !e.composedPath().includes(menu) &&
+          !e.composedPath().includes(trigger)
+        )
+          closeMenu?.();
+      };
+      document.addEventListener("pointerdown", outside, {
+        ...opts,
+        capture: true,
+      });
+      document.addEventListener("focusin", outside, opts);
+      window.addEventListener("resize", position, opts);
+      window.addEventListener("blur", closeMenu, opts);
+      root.host.addEventListener("scroll", position, opts);
+      menu.onmousedown = (e) => e.preventDefault();
+      menu.onclick = (e) => {
+        const row = e.target.closest("[data-index]");
+        if (row) choose(Number(row.dataset.index));
+      };
+    }
+    trigger.onclick = () => (menu ? closeMenu() : open());
+    trigger.onkeydown = (e) => {
+      if (e.key === "Tab") {
+        if (menu) closeMenu();
+        return;
+      }
+      if (e.key === "Escape") {
+        if (menu) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+        }
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (["Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        if (menu) choose(index);
+        else open();
+        return;
+      }
+      if (
+        !["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key) &&
+        e.key.length !== 1
+      )
+        return;
+      e.preventDefault();
+      open();
+      if (e.key === "Home") point(0);
+      else if (e.key === "End") point(menu.children.length - 1);
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown")
+        point(index + (e.key === "ArrowUp" ? -1 : 1));
+      else {
+        const now = Date.now();
+        search = (now - last < 750 ? search : "") + e.key.toLocaleLowerCase();
+        last = now;
+        const i = [...select.options].findIndex((o) =>
+          o.textContent.toLocaleLowerCase().includes(search),
+        );
+        if (i >= 0) point(i);
+      }
+    };
+  }
+  return () => closeMenu?.();
+}
+
 const css = `
 .stats .partial,.incomplete{background:#ffdf9a;color:#723c00;border-radius:12px}.setclock{background:#ffffff16;border-radius:15px;padding:10px 12px;gap:6px}.setclock progress{display:block;appearance:none;border:0;height:5px;border-radius:6px;overflow:hidden;margin-top:7px;background:#ffffff40}.setclock progress::-webkit-progress-bar{background:transparent}.setclock progress::-webkit-progress-value{background:#cefb69}.setclock progress::-moz-progress-bar{background:#cefb69}.setclock.expired progress::-webkit-progress-value{background:#11865d}.setclock.expired progress::-moz-progress-bar{background:#11865d}.setclock strong{display:block;font:750 32px/1.1 system-ui;font-variant-numeric:tabular-nums}.setclock.threshold{background:#087966}.setclock.expired{background:#cefb69;color:#142545}.setclock.expired small{color:#142545}.setclock button{min-width:42px;background:#ffffff33}.work .skip{color:#814009;background:#ffedd2}.setinfo{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}.setinfo b{display:block;font-size:21px}.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
 .stats .sf,.metrics,.charts,.log-grid,.maps{display:grid;gap:14px;align-items:center}
@@ -672,6 +868,39 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .icon-select{padding:10px 16px}.icon-select summary{font-size:14px;color:#425781}.icon-select .symbols{margin-top:12px}
 .mark:not(.checked){font-size:16px}
 .mobile-preview{display:none}@container(max-width:919px){.mobile-preview{display:flex;gap:6px;margin:12px 0}.mobile-preview button{flex:1;font-size:13px}}
+.choice{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 13px;background:#f3f6fc;border:1px solid #dfe6f3;color:#193568;font-weight:600;text-align:left;transition:background .15s,border-color .15s}
+.choice span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choice svg,.choice-menu svg{flex:none;width:19px;height:19px;color:#3865cf}
+.choice svg:last-child{width:16px;height:16px;transition:transform .15s}
+.choice[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.choice:hover{background:#edf3ff;filter:none;border-color:#becff3}
+.choice:focus-visible,.choice[aria-expanded=true]{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px #2456da1a;background:white}
+.choice-menu{position:fixed;inset:auto;z-index:1000;margin:0;padding:5px;border:1px solid #dce5f6;border-radius:16px;box-shadow:0 12px 32px #142b6026,0 2px 6px #142b600d;background:#fff;color:#203457;font:500 15px/1.35 system-ui;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.choice-menu [role=option]{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:9px 12px;border-radius:11px;cursor:pointer;overflow-wrap:anywhere}
+.choice-menu [aria-selected=true]{background:#e8efff;color:#1c4ccc;font-weight:700}
+.choice-menu .point:not([aria-selected=true]),.choice-menu [role=option]:hover{background:#f1f5fc}
+.choice-menu .point{outline:1px solid #aec5fc;outline-offset:-1px}
+.stats .row .choice{width:auto;max-width:60%}
+@container(max-width:600px){.stats .row .choice{width:100%;max-width:100%}}
+.hero .setclock button{display:grid;place-items:center;width:44px;height:44px;padding:0;flex:none;border-radius:13px;background:#fff;color:#132d57;box-shadow:0 2px 6px #07183524}
+.hero .setclock.expired button{background:#15294b;color:white}
+.hero .setclock button:focus-visible{outline:3px solid #50aaff;outline-offset:2px}
+.setclock svg,.alarm svg{height:22px;width:22px}
+.hero .setclock .extend{background:#cefb69;color:#12294a}
+.hero .setclock.expired .extend{background:#1646be;color:white}
+.hero .setclock button:active{transform:scale(.92)}
+@container(max-width:365px){.hero .setclock{padding:10px 7px;gap:4px}.setclock strong{font-size:26px}.hero .setclock button{width:42px}}
+@container(max-width:330px){.setclock .grow{flex-basis:100%}}
+.alarm .sound-switch{background:#dce4f2;border-radius:28px;position:relative;width:54px;height:32px;min-height:32px;flex:none;padding:0}
+.sound-switch span{display:block;width:24px;height:24px;margin:4px;border-radius:50%;background:white;box-shadow:0 1px 5px #172f5440;transition:transform .15s}
+.sound-switch[aria-checked=true]{background:#2456da}.sound-switch[aria-checked=true] span{transform:translateX(22px)}
+.alarm h2{flex:1}.alarm .listen{display:inline-flex;align-items:center;gap:8px}.alarm .listen svg{width:18px}
+.timer-editor{background:white;border:none;border-radius:24px;box-shadow:0 18px 70px #09193a44;width:min(410px,94vw);padding:20px;color:#15294b}
+.timer-editor::backdrop{background:#101f47a8;backdrop-filter:blur(4px)}
+.time-preview{text-align:center;background:linear-gradient(130deg,#142545,#29488a);border-radius:18px;padding:16px 12px;color:#fff;margin:16px 0}
+.time-preview small{color:#dae5ff}.time-preview output{font-size:clamp(23px,7vw,34px);font-weight:800;font-variant-numeric:tabular-nums;color:#cefb69}
+.time-preview button{background:white;color:#193568;padding:8px;font-size:14px}.time-preview b{font-variant-numeric:tabular-nums}
+.timer-editor .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.quick button{padding:4px;font-size:13px}.quick [aria-pressed=true]{background:#2456da;color:white}
 `;
 const setLabels = {
   pl: "Minutnik|Stoper|Pomiń serię|Pomiń pozostałe i zakończ|Częściowe|Pominięte serie|Wykonane serie|Czas minął|Od nowa|Pominięto|Strona",
@@ -711,16 +940,130 @@ function setTiming(text) {
   }
   return { target: targetSeconds(text) };
 }
+const alarmText = {
+  pl: "Alarm po zakończeniu minutnika|Odsłuchaj|Wydłuż serię|Dodatkowy czas|Tylko w tej serii. Na czas edycji minutnik jest wstrzymany.|Dźwięk niedostępny. Sprawdź ustawienia przeglądarki.",
+  en: "Alarm when countdown ends|Preview|Extend set|Extra time|Only for this set. Countdown paused while editing.|Sound unavailable. Check your browser settings.",
+  de: "Alarm bei Timerende|Anhören|Satz verlängern|Zusatzzeit|Nur für diesen Satz. Timer während der Bearbeitung pausiert.|Ton nicht verfügbar. Browsereinstellungen prüfen.",
+  es: "Alarma al terminar|Escuchar|Ampliar serie|Tiempo extra|Solo esta serie. Temporizador en pausa durante la edición.|Audio no disponible. Revisa el navegador.",
+  fr: "Alarme de fin du minuteur|Écouter|Prolonger la série|Temps supplémentaire|Pour cette série uniquement. Minuteur en pause pendant la modification.|Son indisponible. Vérifiez le navigateur.",
+  it: "Allarme a fine timer|Ascolta|Prolunga serie|Tempo aggiuntivo|Solo questa serie. Timer in pausa durante la modifica.|Audio non disponibile. Controlla il browser.",
+  pt: "Alarme no fim do temporizador|Ouvir|Prolongar série|Tempo extra|Só nesta série. Temporizador em pausa durante a edição.|Som indisponível. Verifica o navegador.",
+};
+function timerAudio() {
+  let ctx;
+  async function prepare() {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!ctx || ctx.state === "closed") ctx = new Audio();
+      if (ctx.state !== "running") await ctx.resume();
+      return ctx.state === "running";
+    } catch {
+      return false;
+    }
+  }
+  async function play() {
+    if (!(await prepare())) return false;
+    for (const offset of [0, 0.28, 0.56]) {
+      const start = ctx.currentTime + offset,
+        osc = ctx.createOscillator(),
+        gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.17, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.22);
+    }
+    return true;
+  }
+  return { prepare, play, close: () => ctx?.close().catch(() => {}) };
+}
+function timerTarget(s) {
+  const { target, half, min } = setTiming(s.steps[s.index].reps);
+  return {
+    target: target ? target + (s.extra || 0) : 0,
+    split: half ? half + (s.firstExtra || 0) : 0,
+    min,
+  };
+}
+function extendSet(s, delta) {
+  const { target } = timerTarget(s);
+  if (!target || !Number.isInteger(delta) || delta <= 0) return;
+  const { side } = setTime(s);
+  s.setMs = Math.min(s.setMs, target * 1000);
+  if (side === 1) s.firstExtra = (s.firstExtra || 0) + delta;
+  s.extra = (s.extra || 0) + delta;
+  s.sounded = false;
+}
+function editTimer(root, s, labels, t, render) {
+  const dialog = document.createElement("dialog");
+  const paused = s.hold;
+  if (!paused) s.setMs += Date.now() - s.setStart;
+  s.hold = true;
+  const { value } = setTime(s);
+  let extra = 30;
+  dialog.className = "timer-editor";
+  dialog.setAttribute("aria-label", labels[2]);
+  dialog.innerHTML = `<h2>${labels[2]}</h2><small>${esc(s.steps[s.index].name)}</small>
+ <div class="time-preview"><small>${labels[3]}</small><div class="row spread"><button type="button" data-plus="-5">−5 s</button><output></output><button type="button" data-plus="5">+5 s</button></div><b></b></div>
+ <div class="quick">${list([15, 30, 60, 120], (n) => `<button type="button" data-time="${n}">+${n < 60 ? n + " s" : n / 60 + " min"}</button>`)}</div>
+ <p><small>${labels[4]}</small></p><div class="row"><button class="grow" data-cancel>${t[41]}</button><button class="grow cta" data-apply></button></div>`;
+  root.append(dialog);
+  const update = () => {
+    dialog.querySelector("output").textContent = "+" + duration(extra);
+    dialog.querySelector("b").textContent =
+      duration(value) + " → " + duration(value + extra);
+    dialog.querySelector("[data-apply]").textContent =
+      t[8] + " " + duration(extra);
+    for (const button of dialog.querySelectorAll("[data-time]"))
+      button.setAttribute(
+        "aria-pressed",
+        Number(button.dataset.time) === extra,
+      );
+    for (const button of dialog.querySelectorAll("[data-plus]"))
+      button.disabled =
+        extra + Number(button.dataset.plus) < 5 ||
+        extra + Number(button.dataset.plus) > 3600;
+  };
+  function finish(apply) {
+    if (apply) extendSet(s, extra);
+    s.hold = paused;
+    s.setStart = Date.now();
+    dialog.close();
+    dialog.remove();
+    render();
+    root.querySelector(".extend")?.focus({ preventScroll: true });
+  }
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    finish(false);
+  };
+  dialog.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-apply")) return finish(true);
+    if (b.hasAttribute("data-cancel")) return finish(false);
+    extra = b.dataset.time
+      ? Number(b.dataset.time)
+      : extra + Number(b.dataset.plus);
+    update();
+  };
+  update();
+  dialog.showModal();
+}
+
 function setTime(s, now = Date.now()) {
   const ms = s.setMs + (s.start && !s.hold ? now - s.setStart : 0);
-  const { target, half, min } = setTiming(s.steps[s.index].reps);
+  const { target, split, min } = timerTarget(s);
   const sec = Math.max(0, Math.floor(ms / 1000)),
     left = target ? Math.max(0, target - sec) : sec;
   return {
     progress: Math.max(0, Math.min(ms / 1000, target)),
-    value: half && left > half ? left - half : left,
+    value: split && sec < split ? split - sec : left,
     expired: !!target && left === 0,
-    side: half ? (sec >= half ? 2 : 1) : 0,
+    side: split ? (sec >= split ? 2 : 1) : 0,
     minimum: !!min && sec >= min,
   };
 }
@@ -1454,6 +1797,7 @@ class Panel extends HTMLElement {
       busy = false,
       t;
     const panel = this;
+    const audio = (this.audio = timerAudio());
     const voice = (this.voice = dictationPreferences(
       accountId || this.h.user?.id,
       (enabled) => {
@@ -1555,6 +1899,10 @@ class Panel extends HTMLElement {
       const display = root.querySelector(".setclock");
       if (display && session) {
         const { value, expired, side, minimum, progress } = setTime(session);
+        if (expired && !session.sounded && session.start) {
+          session.sounded = true;
+          if (d.timerAlarm === true) audio.play();
+        }
         const bar = display.querySelector("progress");
         if (bar) bar.value = progress;
         display.querySelector("strong").textContent = duration(value);
@@ -1695,6 +2043,7 @@ class Panel extends HTMLElement {
         go(0);
       };
       const resume = (s) => {
+        if (d.timerAlarm === true) audio.prepare();
         if (!validPause(s)) {
           render();
           return;
@@ -1729,6 +2078,7 @@ class Panel extends HTMLElement {
         go(5);
       };
       const start = () => {
+        if (d.timerAlarm === true) audio.prepare();
         const sections = structuredClone(plan.map((k) => d.items[k])),
           notes = [];
         session = {
@@ -1822,7 +2172,7 @@ class Panel extends HTMLElement {
                     "+ " + t[13],
                     () =>
                       entries.length
-                        ? root.querySelector("#add").focus()
+                        ? root.querySelector('[data-choice="add"]').focus()
                         : edit(),
                     "cta",
                   )
@@ -1957,7 +2307,7 @@ ${btn(
         const { steps, index: i, start: running, sections } = session,
           x = steps[i],
           v = sections[x.p];
-        const { target } = setTiming(x.reps);
+        const { target } = timerTarget(session);
         const vt = volumeText[locale].split("|");
         const draftSet = (session.entries[i] ??= defaultSet(
           v.rows[x.row],
@@ -1985,6 +2335,9 @@ ${btn(
         const jump = (index) => {
           trackSection(session);
           session.index = index;
+          session.extra = 0;
+          session.firstExtra = 0;
+          session.sounded = false;
           session.results.length = index;
           session.setStart = Date.now();
           session.setMs = 0;
@@ -2017,6 +2370,9 @@ ${btn(
               unmeasuredThrough: session.unmeasuredThrough,
               setMs: session.setMs,
               hold: session.hold,
+              extra: session.extra,
+              firstExtra: session.firstExtra,
+              sounded: !!session.sounded,
               today: stamp(new Date()),
               id,
               sections,
@@ -2094,7 +2450,11 @@ ${btn(
           <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
  <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
  ${btn(
-   session.hold ? "▶" : "Ⅱ",
+   choiceSvg(
+     session.hold
+       ? '<path d="M7 4v16l13-8z" fill="currentColor"/>'
+       : '<path d="M8 5v14m8-14v14" stroke-width="3"/>',
+   ),
    () => {
      if (!session.hold) session.setMs += Date.now() - session.setStart;
      session.setStart = Date.now();
@@ -2106,8 +2466,9 @@ ${btn(
    session.hold ? t[36] : t[35],
  )}
  ${btn(
-   "↺",
+   choiceSvg('<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" stroke-width="2.4"/>'),
    () => {
+     session.sounded = false;
      session.setMs = 0;
      session.setStart = Date.now();
      session.hold = false;
@@ -2116,7 +2477,20 @@ ${btn(
    "",
    !running,
    z[8],
- )}</div></div>
+ )}${
+   target
+     ? btn(
+         choiceSvg('<path d="M12 5v14M5 12h14" stroke-width="2.5"/>'),
+         () => {
+           panel.stopSpeech?.();
+           editTimer(root, session, alarmText[locale].split("|"), t, render);
+         },
+         "extend",
+         !running,
+         alarmText[locale].split("|")[2],
+       )
+     : ""
+ }</div></div>
           ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}</div>` : ""}
           <div class="row">${btn(
             "←",
@@ -2184,8 +2558,27 @@ ${btn(
           weekday,
         });
       if (page === 3) {
+        const alarm = alarmText[locale].split("|");
         html += `<div class="row spread"><h1>${t[3]}</h1>${owner}</div><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
 <section><label>${et[0]}<select id="estimate-mode">${list(modes, (m, i) => `<option value="${m}" ${m === mode ? "selected" : ""}>${et[i + 1]}</option>`)}</select></label><p><small>${et[5]}</small></p></section>
+<section class="alarm"><div class="row spread"><h2>${alarm[0]}</h2><button type="button" class="sound-switch" role="switch" aria-label="${alarm[0]}" aria-checked="${d.timerAlarm === true}" data-a="${
+          actions.push(async () => {
+            const old = d.timerAlarm === true;
+            d.timerAlarm = !old;
+            if (!old) audio.prepare();
+            if (await save()) render();
+            else d.timerAlarm = old;
+          }) - 1
+        }"><span></span></button></div>
+ ${btn(
+   choiceSvg('<path d="M4 9h4l5-4v14l-5-4H4zM16 8q4 4 0 8m3-11q7 7 0 14"/>') +
+     alarm[1],
+   async () => {
+     const status = root.querySelector(".alarm small");
+     status.textContent = (await audio.play()) ? "" : alarm[5];
+   },
+   "listen",
+ )} <small role="status"></small></section>
 ${voice.settings(locale, btn)}
 <section><h2>${t[22]}</h2>${btn(
           "↓ JSON",
@@ -2227,6 +2620,8 @@ ${
             ),
           ) +
           "</nav>";
+      const focusedChoice = root.activeElement?.dataset.choice;
+      panel.closeChoice?.();
       root.innerHTML =
         "<style>" +
         css +
@@ -2238,6 +2633,11 @@ ${
         focusExercise();
         panel.tick();
       }
+      panel.closeChoice = attachChoices(root);
+      if (focusedChoice)
+        root
+          .querySelector(`[data-choice="${focusedChoice}"]`)
+          ?.focus({ preventScroll: true });
       panel.stopSpeech = attachNotes(root, locale, voice);
       for (const tab of root.querySelectorAll("[data-mode]"))
         tab.onclick = () => panel.togglePreview(Number(tab.dataset.mode));
@@ -2296,6 +2696,8 @@ ${
   }
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.audio?.close();
+    this.closeChoice?.();
     this.voice?.disconnect();
     this.stopSpeech?.();
     clearInterval(this.timer);

@@ -28,6 +28,10 @@ Whole workout starts with all sections collapsed. Expand any headings to see the
 
 In Sections, edit an exercise and set its optional weight in kg and total reps per set. The preview sums all planned sets. During a workout you can override each set without changing the plan. Statistics sum weight times reps for completed sets with both values. Filter by exercise or correct values in History. Enter the combined load lifted in one repetition and total repetitions across both sides. Body weight is not added automatically.
 
+### Timer alarm and extra time
+
+In Settings, preview the sound and opt into the timer alarm. The sound plays once when the full countdown finishes. Keep the app open and your device audible. Background or locked devices may suspend audio. Press + on a countdown to add time in five-second increments to the current set or side. The set timer pauses while you choose. This does not edit your plan.
+
 ## Polski
 
 Uruchom aplikację i otwórz interfejs WWW. Możesz włączyć widoczność na pasku bocznym.
@@ -65,3 +69,9 @@ W Sekcjach wybierz Edytuj. W każdym ćwiczeniu możesz raz ustawić ciężar i 
 Wpisz ciężar podnoszony w jednym powtórzeniu. Przy jednoczesnym wyciskaniu dwóch hantli po 5 kg wpisz 10 kg. Przy uginaniu naprzemiennym po 10 razy każdą ręką z hantlem 5 kg wpisz 5 kg i 20 powtórzeń. Masa ciała nie jest dodawana automatycznie.
 
 W treningu możesz zmienić wynik pojedynczej serii. Statystyki sumują ciężar × powtórzenia w wykonanych seriach z obiema wartościami. Serie pominięte nie są wliczane. W historii wybierz „Objętość treningowa”, aby uzupełnić dane. Nowe ustawienia ćwiczenia nie zmieniają poprzednich wyników.
+
+### Alarm i wydłużenie serii
+
+W Ustawieniach możesz odsłuchać i włączyć alarm po zakończeniu minutnika. Domyślnie jest wyłączony. Sygnał rozlega się raz po zakończeniu całej serii. Pozostaw aplikację otwartą i sprawdź głośność. Po zablokowaniu telefonu lub w tle przeglądarka może wstrzymać odtwarzanie.
+
+Przyciskiem „+” przy minutniku dodasz czas do bieżącej serii lub strony ćwiczenia, również po zakończeniu odliczania. Podczas wyboru czasu minutnik serii jest wstrzymany. Czas całego treningu nadal biegnie. Zmiana nie modyfikuje planu.
