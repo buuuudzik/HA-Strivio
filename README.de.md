@@ -8,7 +8,9 @@ Repository hinzufügen und App-Store aktualisieren. Strivio → Installieren →
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-Erstelle Varianten und ordne sie den Wochentagen zu. Änderungen gelten für alle zugeordneten Tage. In den Einstellungen kannst du Plan und Verlauf als JSON sichern oder ersetzen. Beende das Training vor dem Schließen.
+Erstelle Varianten und ordne sie den Wochentagen zu. Änderungen gelten für alle zugeordneten Tage. In den Einstellungen kannst du Plan und Verlauf als JSON sichern oder ersetzen.
+
+Wähle Symbole für Varianten und Wochentage. Die Vorschau zeigt den Abschnitt oder das ganze Training. Pausiere vor dem Schließen, um eine Einheit bis zum lokalen Tagesende zu speichern. Notizen lassen sich vergrößern und in unterstützten Browsern diktieren. Audio kann an den Browseranbieter gesendet werden.
 
 ## Optionale HACS-Integration und Dashboard-Karten
 

@@ -8,7 +8,9 @@ Aggiungi il repository e aggiorna lo store. Strivio → Installa → Avvia → A
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-Crea varianti e aggiungile in ordine ai giorni. Le modifiche valgono per tutti i giorni associati. In Impostazioni puoi salvare o sostituire piano e cronologia tramite JSON. Termina prima di chiudere.
+Crea varianti e aggiungile in ordine ai giorni. Le modifiche valgono per tutti i giorni associati. In Impostazioni puoi salvare o sostituire piano e cronologia tramite JSON.
+
+Scegli icone per varianti e giorni. Visualizza la sezione o tutto l’allenamento. Prima di chiudere, metti in pausa una sessione per salvarla fino alla mezzanotte locale. Puoi ingrandire le note e dettarle nei browser compatibili. Il browser può inviare l’audio al proprio fornitore.
 
 ## Integrazione HACS opzionale e schede
 

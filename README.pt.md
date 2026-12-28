@@ -8,7 +8,9 @@ Adiciona o repositório e atualiza a loja. Strivio → Instalar → Iniciar → 
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-Cria variantes e adiciona-as por ordem a cada dia. As alterações afetam todos os dias associados. Nas definições podes guardar ou substituir o plano e o histórico em JSON. Termina antes de fechar.
+Cria variantes e adiciona-as por ordem a cada dia. As alterações afetam todos os dias associados. Nas definições podes guardar ou substituir o plano e o histórico em JSON.
+
+Escolhe ícones para variantes e dias. Consulta a secção ou o treino completo. Antes de fechar, pausa uma sessão para a guardar até à meia-noite local. Podes ampliar as notas e ditá-las em navegadores compatíveis. O áudio pode ser enviado ao fornecedor do navegador.
 
 ## Integração HACS opcional e cartões
 

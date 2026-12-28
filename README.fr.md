@@ -8,7 +8,9 @@ Ajoutez le dépôt et actualisez la boutique. Strivio → Installer → Démarre
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-Créez des variantes et ajoutez-les dans l’ordre à chaque jour. Les modifications concernent tous les jours associés. Les réglages permettent de sauvegarder ou remplacer le plan et l’historique en JSON. Terminez avant de fermer.
+Créez des variantes et ajoutez-les dans l’ordre à chaque jour. Les modifications concernent tous les jours associés. Les réglages permettent de sauvegarder ou remplacer le plan et l’historique en JSON.
+
+Choisissez des icônes pour les variantes et les jours. Consultez la section ou la séance entière. Avant de fermer, mettez une séance en pause pour la conserver jusqu’à minuit, heure locale. Vous pouvez agrandir les notes et les dicter sur les navigateurs compatibles. Le son peut être transmis au fournisseur du navigateur.
 
 ## Intégration HACS facultative et cartes
 

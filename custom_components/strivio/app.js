@@ -61,6 +61,312 @@ function validate(d) {
     throw Error();
   return d;
 }
+const symbols = [
+  "",
+  "🏋️",
+  "💪",
+  "🦵",
+  "🔥",
+  "🤸",
+  "🧘",
+  "🏃",
+  "🚴",
+  "🏊",
+  "🥊",
+  "⚽",
+  "🏀",
+  "🎾",
+  "🥾",
+  "⏱️",
+  "⚡",
+  "🎯",
+  "❤️",
+  "🌿",
+];
+const symbol = (value) => (symbols.includes(value) ? value : "");
+const extraLabels = {
+  en: [
+    "Whole workout",
+    "Current section",
+    "Back to week",
+    "Paused",
+    "Exercises",
+    "Current",
+  ],
+  pl: [
+    "Cały trening",
+    "Bieżąca sekcja",
+    "Wróć do tygodnia",
+    "Wstrzymano",
+    "Ćwiczenia",
+    "Teraz",
+  ],
+  de: [
+    "Ganzes Training",
+    "Aktueller Abschnitt",
+    "Zur Woche",
+    "Pausiert",
+    "Übungen",
+    "Jetzt",
+  ],
+  es: [
+    "Todo el entrenamiento",
+    "Sección actual",
+    "Volver a la semana",
+    "En pausa",
+    "Ejercicios",
+    "Ahora",
+  ],
+  fr: [
+    "Séance complète",
+    "Section actuelle",
+    "Retour à la semaine",
+    "En pause",
+    "Exercices",
+    "En cours",
+  ],
+  it: [
+    "Allenamento completo",
+    "Sezione attuale",
+    "Torna alla settimana",
+    "In pausa",
+    "Esercizi",
+    "Ora",
+  ],
+  pt: [
+    "Treino completo",
+    "Secção atual",
+    "Voltar à semana",
+    "Em pausa",
+    "Exercícios",
+    "Agora",
+  ],
+};
+function expandWorkout(sections, notes) {
+  const steps = [];
+  let n = 0;
+  sections.forEach((v, p) =>
+    v.rows.forEach(([name, count, reps], row) => {
+      const note = (notes[n] ??= { name, kg: "", text: "" });
+      for (let set = 1; set <= count; set++)
+        steps.push({ p, row, set, count, name, reps, note });
+      n++;
+    }),
+  );
+  return steps;
+}
+function validPause(s) {
+  if (
+    !s ||
+    typeof s.summary !== "string" ||
+    s.today !== stamp(new Date()) ||
+    !/^\d{4}-\d\d-\d\d$/.test(s.id) ||
+    !Number.isInteger(s.index) ||
+    s.index < 0 ||
+    !Number.isFinite(s.ms) ||
+    s.ms < 0 ||
+    !Array.isArray(s.sections) ||
+    !Array.isArray(s.notes)
+  )
+    return false;
+  try {
+    validate({
+      ...blank(),
+      items: Object.fromEntries(s.sections.map((v, i) => [i.toString(16), v])),
+    });
+    const rows = s.sections.flatMap((v) => v.rows);
+    return (
+      s.index < rows.reduce((n, r) => n + r[1], 0) &&
+      rows.length === s.notes.length &&
+      s.notes.every(
+        (v, i) =>
+          v.name === rows[i][0] &&
+          typeof v.kg === "string" &&
+          typeof v.text === "string",
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+const speechText = {
+  pl: [
+    "Powiększ",
+    "Zmniejsz",
+    "Dyktuj",
+    "Zatrzymaj",
+    "Dyktowanie niedostępne. Sprawdź dostęp do mikrofonu lub użyj mikrofonu na klawiaturze.",
+    "Przeglądarka może przesłać nagranie do usługi rozpoznawania mowy. Uruchomić dyktowanie?",
+    "Notatka z treningu",
+    "Słucham…",
+  ],
+  en: [
+    "Expand",
+    "Shrink",
+    "Dictate",
+    "Stop",
+    "Check microphone access or use keyboard dictation.",
+    "Your browser may send audio to a speech recognition service. Start dictation?",
+    "Workout note",
+    "Listening…",
+  ],
+  de: [
+    "Vergrößern",
+    "Verkleinern",
+    "Diktieren",
+    "Stopp",
+    "Mikrofon prüfen oder Tastaturdiktat verwenden.",
+    "Der Browser kann Audio an einen Spracherkennungsdienst senden. Diktat starten?",
+    "Trainingsnotiz",
+    "Höre zu…",
+  ],
+  fr: [
+    "Agrandir",
+    "Réduire",
+    "Dicter",
+    "Arrêter",
+    "Vérifiez le micro ou utilisez la dictée du clavier.",
+    "Le navigateur peut transmettre le son à un service de reconnaissance vocale. Dicter ?",
+    "Note de séance",
+    "Écoute…",
+  ],
+  es: [
+    "Ampliar",
+    "Reducir",
+    "Dictar",
+    "Parar",
+    "Comprueba el micrófono o usa el dictado del teclado.",
+    "El navegador puede enviar audio a un servicio de reconocimiento de voz. ¿Dictar?",
+    "Nota del entrenamiento",
+    "Escuchando…",
+  ],
+  it: [
+    "Espandi",
+    "Riduci",
+    "Detta",
+    "Ferma",
+    "Controlla il microfono o usa la dettatura della tastiera.",
+    "Il browser può inviare audio a un servizio di riconoscimento vocale. Iniziare?",
+    "Nota di allenamento",
+    "In ascolto…",
+  ],
+  pt: [
+    "Ampliar",
+    "Reduzir",
+    "Ditar",
+    "Parar",
+    "Verifica o microfone ou usa o ditado do teclado.",
+    "O navegador pode enviar áudio a um serviço de reconhecimento de voz. Ditar?",
+    "Nota do treino",
+    "A ouvir…",
+  ],
+};
+const microphone =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>';
+function noteField(label, value, update, fields) {
+  const n = fields.push(update) - 1;
+  return `<div class="note-tools"><label for="note-${n}">${esc(label)}</label><button type="button" data-size="${n}"></button><button type="button" data-mic="${n}"></button></div>
+    <textarea id="note-${n}" data-f="${n}" rows="4">${esc(value)}</textarea><small role="status" id="speech-${n}"></small>`;
+}
+function attachNotes(root, lang) {
+  const labels = speechText[lang] ?? speechText.en;
+  const Recognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  let active;
+  function reset() {
+    if (!active) return;
+    const { button, status, engine } = active;
+    active = null;
+    button.classList.remove("recording");
+    button.innerHTML = microphone + labels[2];
+    button.setAttribute("aria-pressed", "false");
+    status.textContent = "";
+    engine.onend = engine.onresult = engine.onerror = null;
+    engine.abort();
+  }
+  for (const button of root.querySelectorAll("[data-size]")) {
+    const area = root.querySelector("#note-" + button.dataset.size);
+    button.textContent = "⤢ " + labels[0];
+    button.onclick = () => {
+      const large = area.classList.toggle("large");
+      area.style.height = "";
+      button.textContent = (large ? "⤡ " : "⤢ ") + labels[large ? 1 : 0];
+      if (large) button.parentElement.scrollIntoView({ block: "start" });
+    };
+  }
+  for (const button of root.querySelectorAll("[data-mic]")) {
+    const n = button.dataset.mic,
+      area = root.querySelector("#note-" + n),
+      status = root.querySelector("#speech-" + n);
+    button.innerHTML = microphone + labels[2];
+    button.onclick = () => {
+      if (active?.button === button) {
+        try {
+          active.engine.stop();
+        } catch {
+          reset();
+        }
+        return;
+      }
+      reset();
+      if (!Recognition) {
+        status.textContent = labels[4];
+        area.focus();
+        return;
+      }
+      if (!speechAccepted && !confirm(labels[5])) return;
+      speechAccepted = true;
+      try {
+        const engine = new Recognition();
+        engine.lang =
+          {
+            pl: "pl-PL",
+            en: "en-US",
+            de: "de-DE",
+            fr: "fr-FR",
+            es: "es-ES",
+            it: "it-IT",
+            pt: "pt-PT",
+          }[lang] || "en-US";
+        engine.continuous = true;
+        engine.interimResults = false;
+        active = { button, engine, status };
+        button.innerHTML = microphone + labels[3];
+        button.classList.add("recording");
+        button.setAttribute("aria-pressed", "true");
+        status.textContent = labels[7];
+        engine.onresult = (e) => {
+          if (active?.engine !== engine) return;
+          for (let j = e.resultIndex; j < e.results.length; j++) {
+            if (!e.results[j].isFinal) continue;
+            const text = e.results[j][0].transcript.trim();
+            if (text)
+              area.value +=
+                (area.value && !/\s$/.test(area.value) ? " " : "") + text;
+          }
+          area.dispatchEvent(new Event("input", { bubbles: true }));
+          area.scrollTop = area.scrollHeight;
+        };
+        engine.onend = () => {
+          if (active?.engine === engine) reset();
+        };
+        engine.onerror = () => {
+          if (active?.engine === engine) {
+            reset();
+            status.textContent = labels[4];
+          }
+        };
+        engine.start();
+      } catch {
+        reset();
+        status.textContent = labels[4];
+      }
+    };
+  }
+  return reset;
+}
+let speechAccepted = false;
+
 const css = `
 :host{display:block;height:100%;overflow:auto;background:#f3f5f9;color:#17233b;font:15px/1.45 system-ui;--accent:#2456da}
 *{box-sizing:border-box}main{max-width:780px;margin:auto;padding:16px 14px 120px;overflow-wrap:anywhere}
@@ -77,6 +383,90 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,7
 nav button{flex:1;font-size:11px;padding:6px 0;background:white}nav strong{display:block;font-size:21px}
 progress{width:100%;accent-color:#91ce38;height:12px}.drop{display:block;padding:28px 8px;text-align:center;border:2px dashed #a3b6d6;margin:12px 0}
 .big{font-size:26px;font-weight:750;color:#cefb69}.wide{width:100%;margin-top:10px}.danger{color:#b0203c}.muted{opacity:.65}
+:host{container-type:inline-size}
+main{max-width:820px}
+.week{gap:4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:14px 0 18px}
+.week button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:10px 0;min-height:84px;border:1px solid #dfe6f2}
+.week b{font-size:21px;line-height:1.15}
+.week .rest,.agenda .rest{background:#e8ecf2;color:#697589}
+.week .complete,.agenda .complete{background:#e3f7ed;color:#08633f}
+.week .active,.agenda .active{box-shadow:inset 0 0 0 2px var(--accent)}
+.week .active:not(.rest,.complete){background:#2456da;color:white}
+.week .today{position:relative;border-color:#2355d4}
+.week .today .dayname{position:absolute;top:-9px;white-space:nowrap;line-height:16px;box-shadow:0 1px 5px #2045991c}
+.week .day-short{font-size:12px}
+.week .active.rest{background:#dce4f2;color:#435370}
+.week .active.complete{background:#d2f3e1}
+.exercise .mark:not(.checked){font-size:14px;min-width:24px}
+@container(max-width:355px){.week .today .dayname{font-size:8px}.week .day-short{font-size:10px}}
+.week .dayname{font-size:clamp(9px,2.7cqw,13px);line-height:18px}
+.today .dayname{background:#d2fa78;color:#203a21;border-radius:8px;padding:0 2px;font-weight:800}
+.mark{white-space:nowrap;display:inline-grid;place-items:center;width:20px;height:20px;font-size:12px;line-height:1;flex:none}
+.checked{background:#098450;color:white;border-radius:50%;font-weight:900}
+.agenda{background:white;border-radius:22px;padding:18px;margin:12px 0}
+.agenda button{display:flex;width:100%;margin-top:7px;align-items:center;gap:10px;text-align:left;background:#f0f4ff;min-height:54px}
+.agenda .number{font-size:17px;min-width:24px;text-align:center}
+.agenda .grow{text-transform:capitalize}
+.agenda .label{max-width:45%;text-align:right}
+.agenda .dayname{display:inline-block;font-size:10px;margin-left:4px;padding:2px 6px}
+.agenda progress{accent-color:#078954}
+.range{display:flex;align-items:center;gap:7px}
+.range button{padding:7px;min-width:34px}
+.range b{flex:1;font-size:14px;text-align:center}
+.range .jump{font-size:12px;color:#2456da;background:white}
+.resume{background:#dce7ff;color:#133b96;padding:14px;border-radius:16px;margin:12px 0}
+.clock{font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
+.outline{padding:14px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;font-size:13px}
+.outline h3{margin:18px 0 6px;font-size:15px}
+.exercise{display:flex;align-items:center;gap:10px;padding:10px 7px;border-radius:10px}
+.exercise small{display:block}
+.exercise.current{background:#eaf1ff;color:#1646ae;box-shadow:inset 3px 0 #2456da}
+.exercise.past{color:#497464}
+.columns>*{min-width:0}
+@container(min-width:920px){
+ main{max-width:1380px;padding:22px 3.4% 50px;position:relative}
+ header{height:56px;margin-bottom:24px;font-size:26px}
+ nav{position:absolute;top:24px;bottom:auto;width:min(55%,610px);border-radius:16px;padding:5px;box-shadow:0 4px 12px #20386409}
+ nav button{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px}
+ nav strong{font-size:18px}
+ .range{justify-content:flex-end;gap:10px}
+ .range b{text-align:left;font-size:22px;order:-1}
+ .range button{min-width:44px}
+ .range .jump{font-size:14px;padding-inline:18px}
+ .week{gap:12px;margin:15px 0 22px}
+ .week button{min-height:98px;border-radius:18px}
+ .week .dayname{padding:1px 9px}
+ .week b{font-size:24px}
+ .columns{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(355px,1fr);gap:24px;align-items:start}
+ .columns .hero:first-child,.agenda,.outline{margin-top:0}
+ .agenda{position:sticky;top:16px;padding:20px}
+ .hero{padding:28px}
+ .work .hero{padding:34px}
+ .work h1{font-size:38px}
+ .work .focus{position:sticky;top:20px}
+ .work .cta{min-height:54px}
+ .outline{padding:20px;position:sticky;top:16px}
+ .preview-body{max-height:calc(100dvh - 212px);overflow:auto;scrollbar-gutter:stable;min-height:180px;padding-right:6px}
+ .library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px}
+ .library details{margin:0}
+ main.narrow{max-width:1060px}
+}
+textarea{box-sizing:border-box;display:block;width:100%;min-height:110px;resize:vertical;border:1px solid #d5deef;border-radius:12px;padding:12px;font:16px/1.5 system-ui;background:#f7f9fd;color:#17233b}
+textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.note-tools button{display:inline-flex;align-items:center;gap:4px;padding:7px 10px;font-size:13px}
+.note-tools .recording{background:#ffe5e7;color:#9e1426}
+.note-tools svg{height:18px;width:18px}.note-text{white-space:pre-wrap}
+.work .focus:has(.large){position:static}
+.work .row input{font-size:16px}
+.week .dayname{max-width:100%}
+@container(max-width:400px){.week .dayname{font-size:9px}.week{gap:2px}.range b{font-size:12px}.range{gap:4px}.agenda{padding:10px}.agenda button{gap:6px;font-size:13px}.work section{padding:12px}}
+
+.symbols{display:flex;flex-wrap:wrap;gap:6px}.symbols button{width:46px;font-size:21px;padding:4px}
+.icon-select{padding:10px 16px}.icon-select summary{font-size:14px;color:#425781}.icon-select .symbols{margin-top:12px}
+.mark:not(.checked){font-size:16px}
+.mobile-preview{display:none}@container(max-width:919px){.mobile-preview{display:flex;gap:6px;margin:12px 0}.mobile-preview button{flex:1;font-size:13px}}
 `;
 class Panel extends HTMLElement {
   constructor() {
@@ -102,6 +492,7 @@ class Panel extends HTMLElement {
       draft,
       key,
       session,
+      preview = 1,
       filter = "",
       busy = false,
       t;
@@ -156,11 +547,34 @@ class Panel extends HTMLElement {
       Math.floor(
         (session.ms + (session.start ? Date.now() - session.start : 0)) / 1000,
       );
+    let calendarDay = stamp(new Date());
+    this.onHidden = () => {
+      if (document.hidden) this.stopSpeech?.();
+    };
     this.tick = () => {
+      if (calendarDay !== stamp(new Date()) && !busy) {
+        const previous = calendarDay;
+        calendarDay = stamp(new Date());
+        if (page === 0) {
+          if (stamp(date) === previous) date = new Date();
+          render();
+        }
+      }
       let clock = root.querySelector("time");
       if (clock && session) clock.textContent = duration(elapsed());
     };
+    function focusExercise() {
+      const area = root.querySelector(".preview-body"),
+        current = area?.querySelector(".current");
+      if (!current || area.scrollHeight <= area.clientHeight) return;
+      const offset =
+        current.getBoundingClientRect().top - area.getBoundingClientRect().top;
+      area.scrollTop += offset - area.clientHeight / 3;
+    }
     function render() {
+      panel.stopSpeech?.();
+      if (d.paused && (!validPause(d.paused) || d.log[d.paused.id]))
+        delete d.paused;
       let actions = [],
         fields = [];
       const btn = (label, fn, cls = "", disabled = false, title = "") =>
@@ -169,6 +583,8 @@ class Panel extends HTMLElement {
         `<label>${label}<input data-f="${fields.push(fn) - 1}" type="${type}" value="${esc(value)}" ${type === "number" ? 'min="1" max="100"' : ""}></label>`;
       const lang = d.lang || panel.h.language?.slice(0, 2) || "en";
       t = (Object.hasOwn(words, lang) ? words[lang] : words.en).split("|");
+      const locale = Object.hasOwn(words, lang) ? lang : "en",
+        l = extraLabels[locale];
       const fmt = (x, options) =>
         x.toLocaleDateString(Object.hasOwn(words, lang) ? lang : "en", options);
       const day = weekday(date),
@@ -210,9 +626,27 @@ class Panel extends HTMLElement {
           ([name, s, r], i) =>
             `<div class="row line"><small>${pad(i + 1)}</small><div class="grow">${esc(name)}</div><b>${s} × ${esc(r)}</b></div>`,
         );
-      const finish = (s) => {
+      const iconLabel = {
+        pl: "Ikona",
+        en: "Icon",
+        de: "Symbol",
+        es: "Icono",
+        it: "Icona",
+        fr: "Icône",
+        pt: "Ícone",
+      }[locale];
+      const dayIcon = (i) =>
+        symbol(d.icons?.[i]) ||
+        d.days[i].map((k) => symbol(d.items[k].icon)).find(Boolean) ||
+        "";
+      const picker = (value, select) =>
+        `<div class="symbols">${list(symbols, (choice) => btn(choice || "×", () => select(choice), choice === value ? "selected" : "", false, choice || t[15]))}</div>`;
+      const workoutTitle = (sections) =>
+        [...new Set(sections.map((v) => v.name))].join(" · ");
+      const finish = async (s) => {
         d.log[id] = {
-          title: title(plan),
+          icon: s ? symbol(s.icon) : dayIcon(day),
+          title: s ? workoutTitle(s.sections) : title(plan),
           seconds: s ? elapsed() : 0,
           notes: s
             ? s.notes
@@ -222,62 +656,96 @@ class Panel extends HTMLElement {
                 )
             : [],
         };
+        if (s?.summary?.trim())
+          d.log[id].notes.push(speechText[locale][6] + " · " + s.summary);
+        const oldPause = d.paused;
+        if (s) delete d.paused;
+        if (!(await save())) {
+          delete d.log[id];
+          d.paused = oldPause;
+          return;
+        }
         session = null;
-        page = 0;
-        commit();
+        go(0);
+      };
+      const resume = (s) => {
+        if (!validPause(s)) {
+          render();
+          return;
+        }
+        date = new Date(s.id + "T12:00:00");
+        const copy = structuredClone(s);
+        session = {
+          ...copy,
+          steps: expandWorkout(copy.sections, copy.notes),
+          start: Date.now(),
+        };
+        preview = 1;
+        go(5);
       };
       const start = () => {
-        let steps = [],
+        const sections = structuredClone(plan.map((k) => d.items[k])),
           notes = [];
-        plan.forEach((k, p) =>
-          d.items[k].rows.forEach(([name, count, reps]) => {
-            let note = { name, kg: "", text: "" };
-            notes.push(note);
-            for (let set = 1; set <= count; set++)
-              steps.push({ name, count, reps, set, p, note });
-          }),
-        );
-        session = { steps, notes, index: 0, start: Date.now(), ms: 0 };
+        session = {
+          sections,
+          icon: dayIcon(day),
+          steps: expandWorkout(sections, notes),
+          notes,
+          index: 0,
+          start: Date.now(),
+          ms: 0,
+          summary: "",
+        };
+        preview = 1;
         go(5);
       };
       let html = `<header><div>${panel.h.demo ? "" : "<ha-menu-button></ha-menu-button>"} <span class="logo">ϟ</span> Strivio</div><small>${fmt(new Date(), { day: "numeric", month: "long" })}</small></header>`;
       if (page === 0) {
-        html += `<div class="row spread">${btn(
-          "‹",
-          () => {
-            date = shift(date, -7);
-            render();
-          },
-          "",
-          false,
-          t[47],
-        )}<b>${fmt(week[0], { day: "numeric", month: "short" })} – ${fmt(week[6], { day: "numeric", month: "short", year: "numeric" })}</b>${btn(
-          "›",
-          () => {
-            date = shift(date, 7);
-            render();
-          },
-          "",
-          false,
-          t[48],
-        )}</div>
-<div class="week">${list(week, (x, i) =>
+        const today = stamp(new Date());
+        const paused = d.paused;
+        const choose = (x) => {
+          date = x;
+          go(0);
+        };
+        const classes = (x, i) =>
+          [
+            stamp(x) === today ? "today" : "",
+            d.log[stamp(x)] ? "complete" : !d.days[i].length ? "rest" : "",
+            day === i ? "active" : "",
+          ].join(" ");
+        const mark = (x, i) =>
+          d.log[stamp(x)]
+            ? `<span class="mark checked" aria-label="${t[6]}">✓</span>`
+            : `<span class="mark">${paused?.id === stamp(x) ? "Ⅱ" : d.days[i].length ? dayIcon(i) || "●" : "–"}</span>`;
+        const caption = (x, i) =>
+          fmt(x, { weekday: "long", day: "numeric", month: "long" }) +
+          " · " +
+          (d.log[stamp(x)]?.title || title(d.days[i]) || t[4]);
+        const planned = week.filter((x, i) => d.days[i].length);
+        const completed = planned.filter((x) => d.log[stamp(x)]).length;
+        html += `<div class="range">${btn("‹", () => choose(shift(date, -7)), "", false, t[47])}<b>${fmt(week[0], { day: "numeric", month: "short" })} – ${fmt(week[6], { day: "numeric", month: "short", year: "numeric" })}</b>${btn("›", () => choose(shift(date, 7)), "", false, t[48])}${btn(t[32], () => choose(new Date()), "jump")}</div>
+        <div class="week">${list(week, (x, i) =>
           btn(
-            fmt(x, { weekday: "short" }) +
-              "<b>" +
+            (stamp(x) === today
+              ? '<span class="dayname">' + t[32] + "</span>"
+              : "") +
+              '<span class="day-short">' +
+              fmt(x, { weekday: "short" }) +
+              "</span><b>" +
               x.getDate() +
               "</b>" +
-              (d.log[stamp(x)] ? "✓" : d.days[i].length ? "●" : "–"),
-            () => {
-              date = x;
-              render();
-            },
-            i === day ? "active" : "",
+              mark(x, i),
+            () => choose(x),
+            classes(x, i),
+            false,
+            caption(x, i),
           ),
         )}</div>
-<div class="hero"><small>${fmt(date, { weekday: "long", day: "numeric", month: "long" })} ${id === stamp(new Date()) ? " · " + t[32] : ""}</small><h1>${esc(done?.title || title(plan) || t[4])}</h1>
-${done ? "✓ " + t[6] : plan.length ? t[1] + " · " + plan.length + " &nbsp; / &nbsp; " + ({en:"Exercises",pl:"Ćwiczenia",de:"Übungen",es:"Ejercicios",fr:"Exercices",it:"Esercizi",pt:"Exercícios"}[lang]||"Exercises") + " · " + plan.reduce((a, k) => a + d.items[k].rows.length, 0) : ""}
-<div class="row">${
+        ${paused ? `<div class="row resume"><div class="grow"><b>Ⅱ ${l[3]} · ${symbol(paused.icon)} ${esc(workoutTitle(paused.sections))}</b><br><small>${duration(Math.floor(paused.ms / 1000))} · ${esc(expandWorkout(paused.sections, paused.notes)[paused.index].name)}</small></div>${btn("▶ " + t[20], () => resume(paused), "cta")}</div>` : ""}
+        <div class="columns"><div>
+        <div class="hero"><small>${fmt(date, { weekday: "long", day: "numeric", month: "long" })} ${id === today ? " · " + t[32] : ""}</small><h1>${symbol(done?.icon) || (plan.length ? dayIcon(day) : "")} ${esc(done?.title || title(plan) || t[4])}</h1>
+        ${done ? '<span class="mark checked">✓</span> ' + t[6] : plan.length ? t[1] + " · " + plan.length + " &nbsp; / &nbsp; " + l[4] + " · " + plan.reduce((a, k) => a + d.items[k].rows.length, 0) : ""}
+        <div class="row">${
           done
             ? btn(t[7], () => {
                 if (confirm(t[37])) {
@@ -285,34 +753,56 @@ ${done ? "✓ " + t[6] : plan.length ? t[1] + " · " + plan.length + " &nbsp; / 
                   commit();
                 }
               })
-            : plan.length
-              ? btn("▶ " + t[5], start, "cta grow") +
-                btn("✓ " + t[6], () => finish())
-              : btn("+ " + t[13], () => go(1), "cta")
+            : paused?.id === id
+              ? ""
+              : plan.length
+                ? (paused ? "" : btn("▶ " + t[5], start, "cta grow")) +
+                  btn("✓ " + t[6], () => finish())
+                : btn(
+                    "+ " + t[13],
+                    () =>
+                      entries.length
+                        ? root.querySelector("#add").focus()
+                        : edit(),
+                    "cta",
+                  )
         }</div></div>
-<div class="row spread"><h2>${t[1]}</h2>${btn(t[32], () => {
-          date = new Date();
-          render();
-        })}</div>
+        ${
+          plan.length
+            ? `<details class="icon-select"><summary>${dayIcon(day) || "＋"} ${iconLabel} · ${fmt(date, { weekday: "long" })}</summary>
+        ${picker(symbol(d.icons?.[day]), (choice) => {
+          d.icons = Array.from({ length: 7 }, (_, i) =>
+            i === day ? choice : symbol(d.icons?.[i]),
+          );
+          commit();
+        })}</details>`
+            : ""
+        }
+        <h2>${t[1]}</h2>
 ${list(plan, (k, i) => {
   let item = d.items[k];
-  return `<details ${i === 0 ? "open" : ""}><summary>${pad(i + 1)} · ${esc(item.section)} <small> / ${esc(item.name)} (${item.rows.length})</small></summary>${rows(item)}<div class="row">${btn("✎ " + t[38], () => edit(k), "grow")}${controls(plan, i, true)}</div></details>`;
+  return `<details ${i === 0 ? "open" : ""}><summary>${pad(i + 1)} · ${symbol(item.icon)} ${esc(item.section)} <small> / ${esc(item.name)} (${item.rows.length})</small></summary>${rows(item)}<div class="row">${btn("✎ " + t[38], () => edit(k), "grow")}${controls(plan, i, true)}</div></details>`;
 })}
-<section><small>↻ ${fmt(date, { weekday: "long" })}</small><select id="add"><option value="">+ ${t[39]}</option>${list(entries, ([k, v]) => `<option value="${k}">${esc(v.section)} / ${esc(v.name)}</option>`)}</select>${btn("+ " + t[33] + " · " + t[13], () => edit(), "wide")}</section>
-<h2>${t[0]}</h2>${list(week, (x, i) =>
+<section><small>↻ ${fmt(date, { weekday: "long" })}</small><select id="add"><option value="">+ ${t[39]}</option>${list(entries, ([k, v]) => `<option value="${k}">${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)}</option>`)}</select>${btn("+ " + t[33] + " · " + t[13], () => edit(), "wide")}</section>
+</div><aside class="agenda"><div class="row spread"><h2>${t[0]}</h2><b>${t[25]} · ${completed}/${planned.length}</b></div>
+        <progress value="${completed}" max="${planned.length || 1}"></progress>
+        ${list(week, (x, i) =>
           btn(
-            '<div class="row spread"><span>' +
+            '<span class="number">' +
+              pad(x.getDate()) +
+              '</span><span class="grow">' +
               fmt(x, { weekday: "long" }) +
-              "</span><b>" +
-              esc(title(d.days[i]) || t[4]) +
-              "</b></div>",
-            () => {
-              date = x;
-              go(0);
-            },
-            "wide",
+              (stamp(x) === today
+                ? '<span class="dayname">' + t[32] + "</span>"
+                : "") +
+              '</span><span class="label">' +
+              esc(d.log[stamp(x)]?.title || title(d.days[i]) || t[4]) +
+              "</span>" +
+              mark(x, i),
+            () => choose(x),
+            classes(x, i),
           ),
-        )}`;
+        )}</aside></div>`;
       }
       if (page === 1) {
         html += `<div class="row spread"><h1>${t[1]}</h1>${btn("+ " + t[33], () => edit(), "cta")}</div><div class="row">${list(
@@ -327,25 +817,34 @@ ${list(plan, (k, i) => {
               filter === s ? "selected" : "",
             ),
         )}</div>`;
-        html += list(
-          entries.filter(([, v]) => !filter || v.section === filter),
-          ([k, v]) =>
-            `<details><summary>${esc(v.section)} / ${esc(v.name)} · ${v.rows.length}</summary>${rows(v)}<div class="row">${btn(t[38], () => edit(k))}${btn(t[31], () => edit(k, true))}${btn(
-              t[15],
-              () => {
-                if (confirm(t[37])) {
-                  delete d.items[k];
-                  d.days = d.days.map((a) => a.filter((x) => x !== k));
-                  filter = "";
-                  commit();
-                }
-              },
-              "danger",
-            )}</div></details>`,
-        );
+        html +=
+          '<div class="library">' +
+          list(
+            entries.filter(([, v]) => !filter || v.section === filter),
+            ([k, v]) =>
+              `<details><summary>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${v.rows.length}</summary>${rows(v)}<div class="row">${btn(t[38], () => edit(k))}${btn(t[31], () => edit(k, true))}${btn(
+                t[15],
+                () => {
+                  if (confirm(t[37])) {
+                    delete d.items[k];
+                    d.days = d.days.map((a) => a.filter((x) => x !== k));
+                    filter = "";
+                    commit();
+                  }
+                },
+                "danger",
+              )}</div></details>`,
+          ) +
+          "</div>";
       }
       if (page === 4) {
-        html += `<h1>${t[13]}</h1><section>${field(t[13], draft.section, (v) => (draft.section = v))}${field(t[12], draft.name, (v) => (draft.name = v))}</section>${list(draft.rows, (r, i) => `<section>${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number")}${field(t[11], r[2], (v) => (r[2] = v))}</div><div class="row">${controls(draft.rows, i)}</div></section>`)}
+        html += `<h1>${t[13]}</h1><section>${field(t[13], draft.section, (v) => (draft.section = v))}${field(t[12], draft.name, (v) => (draft.name = v))}<h3>${iconLabel}</h3>${picker(
+          symbol(draft.icon),
+          (choice) => {
+            draft.icon = choice;
+            render();
+          },
+        )}</section>${list(draft.rows, (r, i) => `<section>${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number")}${field(t[11], r[2], (v) => (r[2] = v))}</div><div class="row">${controls(draft.rows, i)}</div></section>`)}
 ${btn(
   "+ " + t[9],
   () => {
@@ -376,49 +875,127 @@ ${btn(
         )}</div>`;
       }
       if (page === 5) {
-        let { steps, index: i, start: running } = session,
+        const { steps, index: i, start: running, sections } = session,
           x = steps[i],
-          v = d.items[plan[x.p]];
-        html += `<div class="row spread"><b>${t[13]} ${x.p + 1}/${plan.length}</b><time>${duration(elapsed())}</time>${btn(
-          running ? t[35] : t[36],
-          () => {
-            if (running) session.ms += Date.now() - running;
-            session.start = running ? 0 : Date.now();
-            render();
-          },
-        )}</div>
-<div class="hero"><small>${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small><progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p></div>
-<section><div class="row">${field("kg", x.note.kg, (v) => (x.note.kg = v))}${field(t[18], x.note.text, (v) => (x.note.text = v))}</div></section>
-<div class="row">${btn(
-          "←",
-          () => {
-            session.index--;
-            render();
-          },
-          "",
-          !i,
-          t[19],
-        )}${btn(
-          "✓ " + (steps[i + 1] ? t[16] : t[17]),
-          () => {
-            if (steps[i + 1]) {
-              session.index++;
+          v = sections[x.p];
+        const pause = async () => {
+          if (running) {
+            panel.stopSpeech?.();
+            session.ms += Date.now() - running;
+            session.start = 0;
+            const { sections, index, notes, ms, summary } = session;
+            const savedPause = d.paused;
+            d.paused = {
+              icon: session.icon,
+              today: stamp(new Date()),
+              id,
+              sections,
+              index,
+              notes,
+              ms,
+              summary,
+            };
+            if (!(await save())) {
+              d.paused = savedPause;
+              session.start = Date.now();
               render();
-            } else finish(session);
-          },
-          "cta grow",
-          !running,
-        )}</div>
-<p>${steps[i + 1] ? t[45] + " · " + esc(steps[i + 1].name) : ""}</p>${btn(
-          t[41],
-          () => {
-            if (confirm(t[46])) {
-              session = null;
-              go(0);
+              return;
             }
-          },
-          "danger",
-        )}`;
+          } else session.start = Date.now();
+          render();
+        };
+        const toggle = (mode) => {
+          preview = mode;
+          const el = root.querySelector(".preview-body");
+          el.innerHTML = overview();
+          focusExercise();
+          for (const b of root.querySelectorAll(".tabs button"))
+            b.classList.toggle("cta", Number(b.dataset.mode) === preview);
+        };
+        const overview = () =>
+          list(sections, (part, p) => {
+            if (preview === 1 && p !== x.p) return "";
+            return (
+              `<h3>${pad(p + 1)} · ${symbol(part.icon)} ${esc(part.section)} <small> / ${esc(part.name)}</small></h3>` +
+              list(part.rows, ([name, count, reps], row) => {
+                const past = p < x.p || (p === x.p && row < x.row);
+                const current = p === x.p && row === x.row;
+                return `<div class="exercise ${past ? "past" : current ? "current" : ""}" ${current ? 'aria-current="step"' : ""}>
+              ${past ? '<span class="mark checked">✓</span>' : '<b class="mark">' + (current ? "▶" : pad(row + 1)) + "</b>"}
+              <div class="grow">${esc(name)}<small>${current ? l[5] + " · " + t[43] + " " + x.set + "/" + count + " · " : ""}${count} × ${esc(reps)}</small></div></div>`;
+              })
+            );
+          });
+        html += `<div class="columns work"><div class="focus">
+          <div class="row spread"><b>${symbol(session.icon)} ${t[13]} ${x.p + 1}/${sections.length}</b><time class="clock">${duration(elapsed())}</time>
+          ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, "cta")}</div>
+          ${
+            !running
+              ? `<div class="row resume"><b>✓ ${l[3]}</b>${btn(
+                  l[2],
+                  () => {
+                    session = null;
+                    go(0);
+                  },
+                  "grow",
+                )}</div>`
+              : ""
+          }
+          <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
+          <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p></div>
+          <div class="row">${btn(
+            "←",
+            () => {
+              session.index--;
+              render();
+            },
+            "",
+            !i || !running,
+            t[19],
+          )}
+          ${btn(
+            "✓ " + (steps[i + 1] ? t[16] : t[17]),
+            () => {
+              if (steps[i + 1]) {
+                session.index++;
+                render();
+              } else finish(session);
+            },
+            "cta grow",
+            !running,
+          )}</div>
+          ${steps[i + 1] ? "<small>" + t[45] + " · " + esc(steps[i + 1].name) + "</small>" : ""}
+          <div class="mobile-preview">${list([1, 0], (m) =>
+            btn("☷ " + l[m], () => {
+              toggle(m);
+              root.querySelector(".outline").scrollIntoView();
+            }),
+          )}</div>
+          ${
+            running
+              ? `<section>${field("kg", x.note.kg, (val) => (x.note.kg = val))}
+          ${noteField(t[18], x.note.text, (val) => (x.note.text = val), fields)}
+          <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
+              : ""
+          }
+          ${btn(
+            t[41],
+            async () => {
+              if (confirm(t[46])) {
+                const previous = d.paused;
+                delete d.paused;
+                if (await save()) {
+                  session = null;
+                  go(0);
+                } else d.paused = previous;
+              }
+            },
+            "danger",
+          )}
+          </div>
+          <section class="outline"><div class="tabs">${list([1, 0], (m) => '<button type="button" data-mode="' + m + '" class="' + (preview === m ? "cta" : "") + '">' + l[m] + "</button>")}</div>
+          <div class="preview-body">${overview()}</div><div class="mobile-preview">${btn("↑ " + t[19], () => (panel.scrollTop = 0))}</div></section></div>`;
+        panel.togglePreview = toggle;
       }
       if (page === 2) {
         let logs = Object.entries(d.log).sort().reverse(),
@@ -428,7 +1005,7 @@ ${btn(
           );
         let planned = days.filter((x, i) => d.days[i].length),
           count = planned.filter((x) => d.log[stamp(x)]).length;
-        html += `<h1>${t[2]}</h1><div class="hero">${t[26]}<h1>${count} / ${planned.length}</h1><progress max="${planned.length || 1}" value="${count}"></progress><div class="row spread"><span>${t[25]} · ${logs.length}</span><span>${t[42]} · ${duration(logs.reduce((a, [, v]) => a + v.seconds, 0))}</span></div></div><h2>${t[34]}</h2>${list(logs, ([k, v]) => `<section><small>${k} · ${duration(v.seconds)}</small><h3>✓ ${esc(v.title)}</h3>${list(v.notes, (n) => "<p>" + esc(n) + "</p>")}</section>`)}`;
+        html += `<h1>${t[2]}</h1><div class="hero">${t[26]}<h1>${count} / ${planned.length}</h1><progress max="${planned.length || 1}" value="${count}"></progress><div class="row spread"><span>${t[25]} · ${logs.length}</span><span>${t[42]} · ${duration(logs.reduce((a, [, v]) => a + v.seconds, 0))}</span></div></div><h2>${t[34]}</h2>${list(logs, ([k, v]) => `<section><small>${k} · ${duration(v.seconds)}</small><h3><span class="mark checked">✓</span> ${symbol(v.icon)} ${esc(v.title)}</h3>${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`)}`;
       }
       if (page === 3) {
         html += `<h1>${t[3]}</h1><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
@@ -472,12 +1049,22 @@ ${
             ),
           ) +
           "</nav>";
-      root.innerHTML = "<style>" + css + "</style><main>" + html + "</main>";
+      root.innerHTML =
+        "<style>" +
+        css +
+        "</style>" +
+        ([2, 3, 4].includes(page) ? '<main class="narrow">' : "<main>") +
+        html +
+        "</main>";
+      if (page === 5) focusExercise();
+      panel.stopSpeech = attachNotes(root, locale);
+      for (const tab of root.querySelectorAll("[data-mode]"))
+        tab.onclick = () => panel.togglePreview(Number(tab.dataset.mode));
       const menu = root.querySelector("ha-menu-button");
       if (menu) menu.hass = panel.h;
       root.querySelector("main").onclick = (e) => {
         let b = e.target.closest("button");
-        if (b && !busy) actions[b.dataset.a]();
+        if (b?.hasAttribute("data-a") && !busy) actions[b.dataset.a]();
       };
       root.querySelector("main").oninput = (e) => {
         if (e.target.hasAttribute("data-f"))
@@ -500,9 +1087,13 @@ ${
     render();
   }
   connectedCallback() {
+    this.handleVisibility = () => this.onHidden?.();
+    document.addEventListener("visibilitychange", this.handleVisibility);
     this.timer = setInterval(() => this.tick?.(), 500);
   }
   disconnectedCallback() {
+    document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.stopSpeech?.();
     clearInterval(this.timer);
   }
 }

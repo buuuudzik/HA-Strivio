@@ -8,7 +8,9 @@ Dodaj repozytorium i odśwież sklep z aplikacjami. Wybierz Strivio → Zainstal
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-W Sekcjach utwórz warianty. W Tygodniu wybierz dzień i dodaj je w odpowiedniej kolejności. Edycja wariantu zmienia wszystkie dni, w których go używasz. W Ustawieniach możesz pobrać kopię JSON lub zastąpić plan i historię danymi z pliku. Zakończ trening przed zamknięciem panelu.
+W Sekcjach utwórz warianty. W Tygodniu wybierz dzień i dodaj je w odpowiedniej kolejności. Edycja wariantu zmienia wszystkie dni, w których go używasz. W Ustawieniach możesz pobrać kopię JSON lub zastąpić plan i historię danymi z pliku.
+
+Wybierz ikony wariantów i dni tygodnia. W trakcie treningu możesz podejrzeć bieżącą sekcję lub cały trening. Przed zamknięciem wybierz Pauzę, aby zapisać jeden trening do końca dnia według czasu urządzenia. Każde pole notatek możesz powiększyć. Dyktowanie wymaga obsługiwanej przeglądarki i dostępu do mikrofonu. Przeglądarka może przesłać nagranie do dostawcy usługi rozpoznawania mowy.
 
 ## Opcjonalna integracja HACS i karty pulpitu
 

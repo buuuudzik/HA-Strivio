@@ -8,7 +8,9 @@ Add the repository, refresh the app store, then open Strivio → Install → Sta
 
 `https://github.com/buuuudzik/HA-Strivio`
 
-Create section variants, then select a weekday and add them in order. Editing a variant changes every day using it. Settings can export or replace your plan and history with JSON. Finish the session before closing the panel.
+Create section variants, then select a weekday and add them in order. Editing a variant changes every day using it. Settings can export or replace your plan and history with JSON.
+
+Choose icons for variants and weekdays. During training, preview the current section or the whole workout. Before closing, pause to save one session until the end of the local day. Expand any note or dictate it in a supported browser. Speech recognition may send audio to the browser provider.
 
 ## Optional HACS integration and dashboard cards
 
