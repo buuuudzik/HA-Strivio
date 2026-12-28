@@ -39,6 +39,14 @@ vm.runInNewContext(source + `
   assert.equal(extension.sounded,false);
   assert.equal(timerTarget(extension).target,105);
   assert.equal(extension.steps[0].reps,"30 sek. na stronę");
+  assert.match(exerciseHint("30 sek.", "pl"), /oba pola puste/);
+  assert.match(exerciseHint("1 minuta", "pl"), /Minutnik/);
+  assert.match(exerciseHint("10 na nogę", "pl"), /20 ruchów/);
+  assert.match(exerciseHint("10–12", "pl"), /jedną liczbę/);
+  for(const lang of Object.keys(words)) {
+    assert.ok(!exerciseExample(lang).includes("undefined"));
+    assert.ok(exerciseHint("12",lang).includes("12"));
+  }
   const row=["Press",3,"10–12",{kg:"12,5",reps:"10"}];
   assert.equal(plannedLoad(row,"pl"),"375 kg");
   const changed=defaultSet(row);

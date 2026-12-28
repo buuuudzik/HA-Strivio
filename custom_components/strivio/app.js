@@ -753,7 +753,7 @@ const css = `
 .metrics strong,.metrics b{display:block}.metrics strong{font-size:clamp(20px,3cqw,30px);letter-spacing:-.7px}
 .ring{display:grid;place-items:center;flex:none;width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#cefb69 var(--pct),#ffffff33 0)}
 .ring b{background:#1b305a;width:46px;line-height:46px;text-align:center;border-radius:50%;font-size:13px}
-.preset{background:#f1f5fb;border-radius:14px;padding:4px 12px;font-size:13px}.preset input{background:white;font-size:16px}.preset output:not(:empty)::before{content:attr(data-total) " · ";font-weight:500}.preset output{color:#087767;font-weight:750}.volume-editor{width:min(540px,94vw);max-height:88dvh;overflow:auto;color:inherit;border:0;border-radius:20px;padding:0 16px}.volume-editor::backdrop{background:#0b1c42a6}.volume-editor header,.volume-editor footer{position:sticky;z-index:1;background:white;margin:0;padding:12px 0}.volume-editor header{top:0;letter-spacing:normal}.volume-editor footer{bottom:0;border-top:1px solid #e1e6f0;font-weight:750}.volume-editor input{font-size:16px;flex:1}.records>div{border-top:1px solid #e1e6f0;margin-top:12px;padding:5px 0}.subtotal{font-size:13px;color:#087767}.edit-volume{margin-top:8px;font-size:13px}.set-data{background:white;border-radius:16px;padding:10px 14px}.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
+.preset .example{background:transparent;padding:0;border-top:1px solid #dbe3f1;box-shadow:none;border-radius:0;margin:8px 0 0}.example summary{color:#254da9;line-height:1.35;padding:12px 0}.example p{margin:0 0 12px;color:#344968}.example strong{display:block;color:#076959;font-size:15px;margin-top:3px}.preset .hint{display:block;line-height:1.5;color:#3e5474}.preset .row:has(input){align-items:end}.exercise-goal{align-items:start}.exercise-goal small{display:block;margin:4px 0;line-height:1.35;font-size:12px}.preset{background:#f1f5fb;border-radius:14px;padding:4px 12px;font-size:13px}.preset input{background:white;font-size:16px}.preset output:not(:empty)::before{content:attr(data-total) " · ";font-weight:500}.preset output{color:#087767;font-weight:750}.volume-editor{width:min(540px,94vw);max-height:88dvh;overflow:auto;color:inherit;border:0;border-radius:20px;padding:0 16px}.volume-editor::backdrop{background:#0b1c42a6}.volume-editor header,.volume-editor footer{position:sticky;z-index:1;background:white;margin:0;padding:12px 0}.volume-editor header{top:0;letter-spacing:normal}.volume-editor footer{bottom:0;border-top:1px solid #e1e6f0;font-weight:750}.volume-editor input{font-size:16px;flex:1}.records>div{border-top:1px solid #e1e6f0;margin-top:12px;padding:5px 0}.subtotal{font-size:13px;color:#087767}.edit-volume{margin-top:8px;font-size:13px}.set-data{background:white;border-radius:16px;padding:10px 14px}.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
 .charts,.log-grid{align-items:stretch;margin:14px 0}
 .charts section,.log-grid section{margin:0}.plot{overflow:auto}
 .bars{display:flex;align-items:end;height:192px;gap:4px;background:repeating-linear-gradient(0deg,#edf1fa 0 1px,transparent 1px 44px);background-position:0 -26px}
@@ -1169,6 +1169,146 @@ const volumeText = {
   it: "Volume di allenamento|Peso totale (kg)|Ripetizioni totali|Tutti gli esercizi|Serie con peso e ripetizioni|Nessun dato sul volume|Somma di peso × ripetizioni per serie completata. Somma entrambi i manubri e i lati. Il peso corporeo non viene aggiunto automaticamente.|Inserisci un numero valido o lascia vuoto.|Ripetizioni|Peso massimo",
   pt: "Volume de treino|Peso total (kg)|Repetições totais|Todos os exercícios|Séries com peso e repetições|Sem dados de volume|Soma de peso × repetições nas séries realizadas. Soma os dois halteres e os dois lados. O peso corporal não é adicionado automaticamente.|Insere um número válido ou deixa em branco.|Repetições|Peso máximo",
 };
+const exerciseTips = {
+  pl: [
+    "Ile serii wykonasz, np. 3.",
+    "Cel jednej serii, np. 12, 10–12 lub 30 sek.",
+    "Ciężar na ruch (kg)",
+    "Powtórzenia w serii",
+    "Bez obciążenia zostaw ciężar pusty. Nie doliczamy masy ciała.",
+    "Jeśli mierzysz tylko czas, zostaw oba pola puste. Minutnik użyje czasu podanego wyżej.",
+    "Zostaw pole powtórzeń puste, a Strivio przyjmie # na serię.",
+    "Wpisz jedną liczbę, np. 10 dla zakresu 10–12. W trakcie treningu możesz ją zmienić.",
+    "Jak wypełnić te pola?",
+    "Podaj łączny ciężar podnoszony w jednym ruchu. Przy wyciskaniu dwóch hantli po 5 kg jednocześnie wpisz 10 kg.",
+    "Policz wszystkie ruchy w jednej serii. Jeśli ćwiczysz na zmianę hantlami po 5 kg i robisz 10 ruchów każdą ręką, wpisz 5 kg i 20 powtórzeń.",
+    "Przykład dla 3 serii po 10 powtórzeń z ciężarem 12,5 kg",
+    "Wartości dotyczą jednej serii. Strivio uzupełni je w każdym treningu. Możesz je zmienić dla pojedynczej serii.",
+    "Strivio liczy obie strony. Puste pole powtórzeń oznacza # ruchów w serii.",
+    "Opcjonalne",
+  ],
+  en: [
+    "Number of sets, e.g. 3.",
+    "Per set, e.g. 12, 10–12 or 30 s.",
+    "Weight per rep (kg)",
+    "Reps per set",
+    "Leave weight blank if unloaded. Body weight is not added.",
+    "For time only, leave both fields blank. The timer uses the duration above.",
+    "Leave reps blank to use # per set.",
+    "Enter one number, e.g. 10 for 10–12. Adjust it during training.",
+    "What should I enter?",
+    "Enter all weight lifted in one rep. Pressing two 5 kg dumbbells together means 10 kg.",
+    "Count both sides in one set. Alternating 5 kg curls, 10 per arm, means 5 kg and 20 reps.",
+    "Example with 3 sets of 10 at 12.5 kg",
+    "These defaults fill each set automatically. You can override any single set.",
+    "Both sides count. Leave reps blank to use # per set.",
+    "Optional",
+  ],
+  de: [
+    "Anzahl der Sätze, z. B. 3.",
+    "Je Satz, z. B. 12, 10–12 oder 30 s.",
+    "Last pro Bewegung (kg)",
+    "Wiederholungen je Satz",
+    "Ohne Zusatzlast Gewicht leer lassen. Körpergewicht wird nicht addiert.",
+    "Nur Zeit? Beide Felder leer lassen. Der Timer nutzt die Zeit oben.",
+    "Leer lassen für # Wiederholungen pro Satz.",
+    "Eine Zahl eingeben, z. B. 10 für 10–12. Im Training anpassbar.",
+    "Was trage ich ein?",
+    "Gesamtlast pro Bewegung. Zwei Hanteln à 5 kg gleichzeitig ergeben 10 kg.",
+    "Beide Seiten zählen. Abwechselnd 5 kg, 10 je Arm ergibt 5 kg und 20 Wiederholungen.",
+    "Beispiel mit 3 Sätzen à 10 mit 12,5 kg",
+    "Vorgaben gelten für jeden Satz und sind einzeln änderbar.",
+    "Beide Seiten zählen. Leer lassen für # Wiederholungen pro Satz.",
+    "Optional",
+  ],
+  fr: [
+    "Nombre de séries, par ex. 3.",
+    "Par série, par ex. 12, 10–12 ou 30 s.",
+    "Charge par mouvement (kg)",
+    "Répétitions par série",
+    "Sans charge, laissez le poids vide. Le poids du corps est exclu.",
+    "Pour une durée seule, laissez les deux champs vides. Le minuteur utilise la durée ci-dessus.",
+    "Laissez vide pour # répétitions par série.",
+    "Entrez un nombre, par ex. 10 pour 10–12. Modifiable en séance.",
+    "Que faut-il saisir ?",
+    "Charge totale par mouvement. Deux haltères de 5 kg levés ensemble donnent 10 kg.",
+    "Comptez les deux côtés. Avec 5 kg en alternance, 10 fois par bras, indiquez 5 kg et 20 répétitions.",
+    "Exemple de 3 séries de 10 à 12,5 kg",
+    "Les valeurs sont reprises pour chaque série et modifiables individuellement.",
+    "Les deux côtés comptent. Laissez vide pour # répétitions par série.",
+    "Facultatif",
+  ],
+  es: [
+    "Número de series, p. ej. 3.",
+    "Por serie, p. ej. 12, 10–12 o 30 s.",
+    "Peso por repetición (kg)",
+    "Repeticiones por serie",
+    "Sin carga, deja el peso vacío. No se suma el peso corporal.",
+    "Si solo mides tiempo, deja ambos campos vacíos. Se usa el tiempo de arriba.",
+    "Deja vacío para usar # repeticiones por serie.",
+    "Pon un número, p. ej. 10 para 10–12. Puedes cambiarlo al entrenar.",
+    "¿Qué debo introducir?",
+    "Carga por movimiento. Dos mancuernas de 5 kg a la vez suman 10 kg.",
+    "Cuenta ambos lados. Alternando 5 kg, 10 por brazo, introduce 5 kg y 20 repeticiones.",
+    "Ejemplo con 3 series de 10 a 12,5 kg",
+    "Estos valores se aplican a cada serie y puedes ajustarlos por separado.",
+    "Se cuentan ambos lados. Deja vacío para # repeticiones por serie.",
+    "Opcional",
+  ],
+  it: [
+    "Numero di serie, ad es. 3.",
+    "Per serie, ad es. 12, 10–12 o 30 s.",
+    "Peso per movimento (kg)",
+    "Ripetizioni per serie",
+    "Senza carico lascia vuoto il peso. Il peso corporeo è escluso.",
+    "Se misuri solo il tempo lascia vuoti entrambi i campi. Vale il tempo sopra.",
+    "Lascia vuoto per # ripetizioni per serie.",
+    "Inserisci un numero, ad es. 10 per 10–12. Modificabile in allenamento.",
+    "Cosa inserire?",
+    "Carico totale per movimento. Due manubri da 5 kg insieme equivalgono a 10 kg.",
+    "Conta entrambi i lati. Alternando 5 kg, 10 per braccio, inserisci 5 kg e 20 ripetizioni.",
+    "Esempio con 3 serie da 10 a 12,5 kg",
+    "I valori si applicano a ogni serie e sono modificabili singolarmente.",
+    "Si contano entrambi i lati. Lascia vuoto per # ripetizioni per serie.",
+    "Opzionale",
+  ],
+  pt: [
+    "Número de séries, por ex. 3.",
+    "Por série, por ex. 12, 10–12 ou 30 s.",
+    "Peso por movimento (kg)",
+    "Repetições por série",
+    "Sem carga, deixa o peso vazio. O peso corporal fica excluído.",
+    "Se medires só o tempo, deixa os dois campos vazios. Usa-se o tempo acima.",
+    "Deixa vazio para # repetições por série.",
+    "Indica um número, por ex. 10 para 10–12. Podes alterá-lo durante o treino.",
+    "O que devo preencher?",
+    "Carga total por movimento. Dois halteres de 5 kg juntos somam 10 kg.",
+    "Conta ambos os lados. Alternando 5 kg, 10 por braço, indica 5 kg e 20 repetições.",
+    "Exemplo com 3 séries de 10 a 12,5 kg",
+    "Os valores aplicam-se a cada série e podem ser alterados individualmente.",
+    "Contam ambos os lados. Deixa vazio para # repetições por série.",
+    "Opcional",
+  ],
+};
+function exerciseHint(text, locale) {
+  const h = exerciseTips[locale],
+    reps = suggestedReps(text);
+  if (setTiming(text).target) return h[5];
+  if (!reps) return h[7] + " " + h[4];
+  return (
+    h[/^\d+/.exec(text.trim())?.[0] === reps ? 6 : 13].replace("#", reps) +
+    " " +
+    h[4]
+  );
+}
+function exerciseExample(locale) {
+  const h = exerciseTips[locale];
+  return `<details class="example"><summary>${h[8]}</summary>
+ <p><b>${h[2]}</b><br>${h[9]}</p>
+ <p><b>${h[3]}</b><br>${h[10]}</p>
+ <p>${h[11]}<strong>3 × 10 × ${(12.5).toLocaleString(locale)} kg = 375 kg</strong></p></details>`;
+}
+
 const presetLabels = {
   pl: "Domyślnie na serię|Uzupełnij",
   en: "Defaults per set|Fill in",
@@ -1940,8 +2080,8 @@ class Panel extends HTMLElement {
         fields = [];
       const btn = (label, fn, cls = "", disabled = false, title = "") =>
         `<button type="button" class="${cls}" data-a="${actions.push(fn) - 1}" ${disabled ? "disabled" : ""} title="${esc(title)}">${label}</button>`;
-      const field = (label, value, fn, type = "text") =>
-        `<label>${label}<input data-f="${fields.push(fn) - 1}" type="${type}" value="${esc(value)}" ${type === "number" ? 'min="1" max="100"' : ""}></label>`;
+      const field = (label, value, fn, type = "text", tip = "") =>
+        `<label>${label}<input data-f="${fields.push(fn) - 1}" type="${type}" value="${esc(value)}" ${type === "number" ? 'min="1" max="100"' : ""}>${tip ? `<small>${tip}</small>` : ""}</label>`;
       const lang = d.lang || panel.h.language?.slice(0, 2) || "en";
       t = (Object.hasOwn(words, lang) ? words[lang] : words.en).split("|");
       const locale = Object.hasOwn(words, lang) ? lang : "en",
@@ -2249,8 +2389,9 @@ ${list(plan, (k, i) => {
       }
       if (page === 4) {
         const vt = volumeText[locale].split("|");
-        const presetField = (r, key, label) =>
-          `<label>${label}<input data-default="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" placeholder="${key === "reps" ? suggestedReps(r[2]) : ""}" value="${esc(r[3]?.[key])}" data-f="${
+        const h = exerciseTips[locale];
+        const presetField = (r, key, label, i) =>
+          `<label>${label}<input aria-describedby="hint-${i}" data-default="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" placeholder="${key === "reps" ? suggestedReps(r[2]) || h[14] : h[14]}" value="${esc(r[3]?.[key])}" data-f="${
             fields.push((value) => {
               r[3] ??= {};
               r[3][key] = value.trim();
@@ -2262,7 +2403,7 @@ ${list(plan, (k, i) => {
             draft.icon = choice;
             render();
           },
-        )}<p><small>${vt[6]}</small></p></section>${list(draft.rows, (r, i) => `<section data-row="${i}">${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number")}${field(t[11], r[2], (v) => (r[2] = v))}</div><div class="preset"><div class="row spread"><b>${presetLabels[locale].split("|")[0]}</b><output data-total="${{ pl: "Suma", en: "Total", fr: "Total", it: "Totale", de: "Summe", es: "Total", pt: "Total" }[locale]}" title="${vt[0]}">${plannedLoad(r, locale)}</output></div><div class="row">${presetField(r, "kg", vt[1])}${presetField(r, "reps", vt[2])}</div></div><div class="row">${controls(draft.rows, i)}</div></section>`)}
+        )}<p><small>${h[12]}</small></p></section>${list(draft.rows, (r, i) => `<section data-row="${i}">${field(i + 1 + ". " + t[9], r[0], (v) => (r[0] = v))}<div class="row exercise-goal">${field(t[10], r[1], (v) => (r[1] = Number(v)), "number", h[0])}${field(t[11], r[2], (v) => (r[2] = v), "text", h[1])}</div><div class="preset"><div class="row spread"><b>${presetLabels[locale].split("|")[0]}</b><output data-total="${{ pl: "Suma", en: "Total", fr: "Total", it: "Totale", de: "Summe", es: "Total", pt: "Total" }[locale]}" title="${vt[0]}">${plannedLoad(r, locale)}</output></div><div class="row">${presetField(r, "kg", h[2], i)}${presetField(r, "reps", h[3], i)}</div><small class="hint" id="hint-${i}">${exerciseHint(r[2], locale)}</small>${exerciseExample(locale)}</div><div class="row">${controls(draft.rows, i)}</div></section>`)}
 ${btn(
   "+ " + t[9],
   () => {
@@ -2655,7 +2796,11 @@ ${
           const row = draft.rows[card.dataset.row];
           card.querySelector("output").textContent = plannedLoad(row, locale);
           card.querySelector('[data-default="reps"]').placeholder =
-            suggestedReps(row[2]);
+            suggestedReps(row[2]) || exerciseTips[locale][14];
+          card.querySelector(".hint").textContent = exerciseHint(
+            row[2],
+            locale,
+          );
           e.target.setCustomValidity("");
         }
         if (e.target.dataset.set) e.target.setCustomValidity("");
