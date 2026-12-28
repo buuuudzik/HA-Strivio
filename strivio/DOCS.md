@@ -32,7 +32,7 @@ In Sections, edit an exercise and set its optional weight in kg and total reps p
 
 In Settings, preview the sound and opt into the timer alarm. The sound plays once when the full countdown finishes. Keep the app open and your device audible. Background or locked devices may suspend audio. Press ± on a countdown to shorten or extend the current set or side. At least one second must remain. The set timer pauses while you choose. This does not edit your plan.
 
-Workout controls stay at the bottom while notes scroll. Below 920 px, Current section and Whole workout open a dialog. Closing it returns to the same position. Wider panels keep the preview beside the exercise. Opening the preview does not pause the timer.
+Workout controls stay at the bottom while notes scroll. Below 920 px, Preview opens a dialog with Current section and Whole workout tabs. Closing it returns to the same position. Wider panels keep the preview beside the exercise. Opening the preview does not pause the timer.
 
 ## Polski
 
@@ -78,4 +78,4 @@ W Ustawieniach możesz odsłuchać i włączyć alarm po zakończeniu minutnika.
 
 Przyciskiem „±” przy minutniku skrócisz lub wydłużysz bieżącą serię albo stronę ćwiczenia. Po skróceniu zostaje co najmniej sekunda. Po zakończeniu odliczania możesz dodać czas. Podczas wyboru czasu minutnik serii jest wstrzymany. Czas całego treningu nadal biegnie. Zmiana nie modyfikuje planu.
 
-Podczas przewijania notatek przyciski treningu pozostają na dole. W panelu węższym niż 920 px przyciski „Bieżąca sekcja” i „Cały trening” otwierają okno. Po jego zamknięciu wrócisz do tego samego miejsca. W szerszym panelu podgląd jest obok ćwiczenia. Samo otwarcie podglądu nie zatrzymuje minutnika.
+Podczas przewijania notatek przyciski treningu pozostają na dole. W panelu węższym niż 920 px przycisk „Podgląd” otwiera okno z zakładkami „Bieżąca sekcja” i „Cały trening”. Zamknij je krzyżykiem w prawym górnym rogu. Po jego zamknięciu wrócisz do tego samego miejsca. W szerszym panelu podgląd jest obok ćwiczenia. Samo otwarcie podglądu nie zatrzymuje minutnika.

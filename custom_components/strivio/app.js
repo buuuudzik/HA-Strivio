@@ -937,17 +937,21 @@ main.session-page{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto
 .preview-modal .outline{margin:0;padding:14px;box-shadow:none;display:flex;flex-direction:column;max-height:88dvh}
 .preview-modal .tabs{flex:none;align-items:center}
 .preview-modal .tabs button{padding-inline:6px}
-.tabs .close-preview{flex:none;width:44px;font-size:23px;background:#f1f4fa}
+.preview-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px}
+.preview-heading h2{margin:0}
+.close-preview{flex:none;width:44px;height:44px;display:grid;place-items:center;background:#f1f4fa}
+.close-preview svg{width:22px;height:22px}
+.preview-modal .tabs button{align-self:stretch}
 .preview-modal .preview-body{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .preview-modal .outline h3{margin-top:4px}
-.work>.outline .close-preview{display:none}
+.work>.outline .preview-heading{display:none}
 @container(max-width:500px){
  .work-controls{padding-inline:8px;gap:6px}
  .work-controls>div{gap:6px}
  .work-controls button{padding:7px 8px;font-size:13px}
  .work-controls .step-actions button{font-size:14px}
  .work-controls .work-end{padding-top:6px}
- .work-controls .mobile-choice svg{display:none}
+
  .training-content{padding-top:12px}
  .training-content header{margin-bottom:12px}
  .training-content .hero{padding:18px}
@@ -2692,6 +2696,15 @@ ${list(plan, (k, i) => {
               .filter(Boolean).length;
             return `<details data-part="${p}" class="${p === x.p ? "here" : ""}" ${opened.has(p) ? "open" : ""}><summary>${heading}<small>${p === x.p ? l[5] + " · " : ""}${t[10]} ${completed}/${partSteps.length} ${timing}</small></summary>${content}</details>`;
           });
+        const [previewLabel, closeLabel] = {
+          pl: ["Podgląd", "Zamknij"],
+          en: ["Preview", "Close"],
+          de: ["Vorschau", "Schließen"],
+          fr: ["Aperçu", "Fermer"],
+          es: ["Vista previa", "Cerrar"],
+          it: ["Anteprima", "Chiudi"],
+          pt: ["Pré-visualização", "Fechar"],
+        }[locale];
         const openPreview = (mode) => {
           const modal = root.querySelector(".preview-modal"),
             outline = root.querySelector(".work>.outline");
@@ -2778,10 +2791,10 @@ ${list(plan, (k, i) => {
               : ""
           }
           </div>
-          <section class="outline"><div class="tabs">${list([1, 0], (m) => `<button type="button" data-mode="${m}" aria-pressed="${preview === m}" class="${preview === m ? "cta" : ""}">${l[m]}</button>`)}<button class="close-preview" autofocus aria-label="${t[19]}" type="button">×</button></div>
+          <section class="outline"><div class="preview-heading"><h2>${previewLabel}</h2><button class="close-preview" autofocus aria-label="${closeLabel}" type="button">${choiceSvg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div><div class="tabs">${list([1, 0], (m) => `<button type="button" data-mode="${m}" aria-pressed="${preview === m}" class="${preview === m ? "cta" : ""}">${l[m]}</button>`)}</div>
           <div class="preview-body">${overview()}</div></section></div></div></div>
           <footer class="work-controls">
-          <div class="work-tools">${list([1, 0], (m) => btn(choiceSvg('<path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/>') + l[m], () => openPreview(m), "mobile-choice"))}
+          <div class="work-tools">${btn(choiceSvg('<path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/>') + previewLabel, () => openPreview(preview), "mobile-choice")}
           ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, running ? "pause-action" : "cta")}</div>
           ${
             running
@@ -2826,7 +2839,7 @@ ${list(plan, (k, i) => {
             },
             "danger",
           )}
-          </div></footer><dialog aria-label="${t[27]}" class="preview-modal"></dialog>`;
+          </div></footer><dialog aria-label="${previewLabel}" class="preview-modal"></dialog>`;
         panel.togglePreview = toggle;
       }
       if (page === 2)
