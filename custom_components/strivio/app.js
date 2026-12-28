@@ -368,6 +368,30 @@ function attachNotes(root, lang) {
 let speechAccepted = false;
 
 const css = `
+.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
+.stats .sf,.metrics,.charts,.log-grid,.maps{display:grid;gap:14px;align-items:center}
+.stats select,.stats input{min-width:0;max-width:100%}.stats .row select{width:auto;max-width:60%}
+.stats .sf>* ,.charts>*,.metrics>*{min-width:0}
+.sf .row button{min-width:38px}.sf .row{gap:4px;text-align:center}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:20px}
+.metrics strong,.metrics b{display:block}.metrics strong{font-size:clamp(20px,3cqw,30px);letter-spacing:-.7px}
+.ring{display:grid;place-items:center;flex:none;width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#cefb69 var(--pct),#ffffff33 0)}
+.ring b{background:#1b305a;width:46px;line-height:46px;text-align:center;border-radius:50%;font-size:13px}
+.charts,.log-grid{align-items:stretch;margin:14px 0}
+.charts section,.log-grid section{margin:0}.plot{overflow:auto}
+.bars{display:flex;align-items:end;height:192px;gap:4px;background:repeating-linear-gradient(0deg,#edf1fa 0 1px,transparent 1px 44px);background-position:0 -26px}
+.bars em{display:none;font-style:normal}
+@container(max-width:560px){.annual{gap:1px}.annual div{min-width:0}.annual small{font-size:clamp(8px,2.4cqw,10px);white-space:nowrap;letter-spacing:-.4px}.bars span{display:none}.bars em{display:inline}}
+.bars div{flex:1;text-align:center}.bars small{font-size:11px;display:block;height:24px;padding-top:4px}
+.bars i{display:block;max-width:46px;width:78%;margin:auto;border-radius:7px 7px 2px 2px;background:linear-gradient(#638aff,#274ed0)}
+.split{margin-top:14px}.split>div:last-child{margin-top:6px;border-radius:10px;background:#eff3fa}.split i{display:block;height:9px;border-radius:10px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#516381;margin:12px 0}
+.maps{grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));align-items:start;font-size:12px}
+.maps>div{max-width:220px}.maps>div>div{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
+.maps i:first-child{grid-column:var(--skip)}.maps i,.legend i{display:inline-block;background:#e8edf5;aspect-ratio:1;border-radius:4px}.legend i{width:12px;vertical-align:middle}
+.stats .hit{background:#0bab79}.stats .miss{background:#f48480}.stats .due{background:#658ff7}
+@container(min-width:740px){.sf{grid-template-columns:1fr 2fr 1.3fr}.metrics{grid-template-columns:repeat(4,1fr)}.charts{grid-template-columns:1.75fr 1fr}.log-grid{grid-template-columns:repeat(2,1fr)}.maps{grid-template-columns:repeat(6,1fr)}}
+@container(max-width:450px){.metrics .row{flex-direction:column;align-items:start}.metrics{padding:16px}.stats .sf{gap:7px}.stats .sf b{font-size:13px}}
 :host{display:block;height:100%;overflow:auto;background:#f3f5f9;color:#17233b;font:15px/1.45 system-ui;--accent:#2456da}
 *{box-sizing:border-box}main{max-width:780px;margin:auto;padding:16px 14px 120px;overflow-wrap:anywhere}
 header,.row,nav,.week{display:flex;align-items:center;gap:8px}header,.spread{justify-content:space-between}header{font-weight:850;font-size:23px;letter-spacing:-1px;margin-bottom:22px}
@@ -468,6 +492,262 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .mark:not(.checked){font-size:16px}
 .mobile-preview{display:none}@container(max-width:919px){.mobile-preview{display:flex;gap:6px;margin:12px 0}.mobile-preview button{flex:1;font-size:13px}}
 `;
+const statWords = {
+  pl: "Tydzień|Miesiąc|Kwartał|Rok|Cała historia|Własny zakres|Wszystkie treningi|Od|Do|Średni czas|Realizacja planu|Aktywność|Rodzaje treningów|Mapa aktywności|Bez wpisu|Pominięte|Zaplanowane|Brak treningów w tym okresie|Poprzedni okres|Ciężar|Historia planu od|Z pomiarem czasu|Wybierz prawidłowy zakres dat",
+  en: "Week|Month|Quarter|Year|All time|Custom|All workouts|From|To|Average time|Plan completion|Activity|Workout types|Activity map|No entry|Missed|Planned|No workouts in this period|Previous period|Weight|Schedule tracked since|Timed|Choose a valid date range",
+  de: "Woche|Monat|Quartal|Jahr|Gesamt|Zeitraum|Alle Trainings|Von|Bis|Ø Zeit|Planerfüllung|Aktivität|Trainingsarten|Aktivitätskarte|Kein Eintrag|Verpasst|Geplant|Keine Trainings im Zeitraum|Vorheriger Zeitraum|Gewicht|Plan erfasst seit|Mit Zeit|Gültigen Zeitraum wählen",
+  es: "Semana|Mes|Trimestre|Año|Todo|Personalizado|Todos los entrenamientos|Desde|Hasta|Tiempo medio|Cumplimiento|Actividad|Tipos|Mapa de actividad|Sin registro|Omitido|Programado|Sin entrenamientos|Periodo anterior|Peso|Plan desde|Con tiempo|Elige fechas válidas",
+  fr: "Semaine|Mois|Trimestre|Année|Tout|Personnalisé|Toutes les séances|Du|Au|Durée moyenne|Objectif|Activité|Types de séance|Carte d’activité|Sans entrée|Manqué|Prévu|Aucune séance|Période précédente|Charge|Plan suivi depuis le|Chronométrées|Choisissez des dates valides",
+  it: "Settimana|Mese|Trimestre|Anno|Tutto|Intervallo|Tutti gli allenamenti|Da|A|Tempo medio|Completamento|Attività|Tipi|Mappa attività|Nessuna voce|Saltato|Previsto|Nessun allenamento|Periodo precedente|Peso|Piano dal|Con durata|Scegli date valide",
+  pt: "Semana|Mês|Trimestre|Ano|Tudo|Intervalo|Todos os treinos|De|Até|Tempo médio|Cumprimento|Atividade|Tipos|Mapa de atividade|Sem registo|Perdido|Planeado|Sem treinos|Período anterior|Peso|Plano desde|Com duração|Escolhe datas válidas",
+};
+const localDay = (k) => new Date(k + "T12:00:00");
+function scheduleHistory(data) {
+  return Object.entries(data.schedules || {})
+    .filter(
+      ([k, v]) =>
+        /^\d{4}-\d\d-\d\d$/.test(k) &&
+        Array.isArray(v) &&
+        v.length === 7 &&
+        v.every((x) => typeof x === "string"),
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+function recordSchedule(data, today) {
+  const days = data.days.map((ids) =>
+    [...new Set(ids.map((k) => data.items[k].name))].join(" · "),
+  );
+  const history = scheduleHistory(data);
+  const prev = history.filter(([k]) => k <= today).at(-1);
+  if (JSON.stringify(prev?.[1]) !== JSON.stringify(days))
+    history.push([today, days]);
+  data.schedules = Object.fromEntries(history);
+}
+function statBounds(mode, x, offset = 0) {
+  const y = x.getFullYear(),
+    m = x.getMonth();
+  if (mode === 0) {
+    const start = new Date(
+      y,
+      m,
+      x.getDate() - ((x.getDay() + 6) % 7) + 7 * offset,
+      12,
+    );
+    return [
+      start,
+      new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12),
+    ];
+  }
+  const n = [0, 1, 3, 12][mode],
+    first = (Math.floor(m / n) + offset) * n;
+  return [new Date(y, first, 1, 12), new Date(y, first + n, 0, 12)];
+}
+function statView({
+  owner,
+  d,
+  s,
+  t,
+  locale,
+  btn,
+  render,
+  fmt,
+  shift,
+  weekday,
+}) {
+  const w = statWords[locale].split("|"),
+    today = stamp(new Date()),
+    all = Object.entries(d.log).sort(([a], [b]) => a.localeCompare(b)),
+    history = scheduleHistory(d);
+  const types = [
+    ...new Set([
+      ...all.map(([, v]) => v.title),
+      ...history.flatMap(([, v]) => v),
+    ]),
+  ]
+    .filter(Boolean)
+    .sort();
+  const select = (key, values, value, label) =>
+    `<select aria-label="${esc(label)}" data-stat="${key}">${list(values, ([k, name]) => `<option value="${esc(k)}" ${k === value ? "selected" : ""}>${esc(name)}</option>`)}</select>`;
+  const mode = s.mode,
+    anchor = localDay(s.anchor),
+    range =
+      mode < 4
+        ? statBounds(mode, anchor).map(stamp)
+        : mode === 4
+          ? [
+              [today, all[0]?.[0], history[0]?.[0]].filter(Boolean).sort()[0],
+              [today, all.at(-1)?.[0]].sort().at(-1) || today,
+            ]
+          : [s.from, s.to];
+  const [a, b] = range,
+    start = localDay(a),
+    end = localDay(b);
+  const short = (x) => fmt(x, { day: "numeric", month: "short" }),
+    month = (x) => fmt(x, { month: "short" });
+  const move = (n) => {
+    s.anchor = stamp(statBounds(mode, anchor, n)[0]);
+    render();
+  };
+  let html = `<div class="stats"><div class="row spread"><h1>${t[2]}</h1>${owner}</div><section class="sf">${select(
+    "mode",
+    w.slice(0, 6).map((x, i) => [i, x]),
+    mode,
+    t[2],
+  )}
+ ${
+   mode < 4
+     ? `<div class="row spread">${btn("‹", () => move(-1), "", start.getFullYear() <= 1000, w[18])}<b>${mode === 3 ? a.slice(0, 4) : mode === 1 ? fmt(start, { month: "long", year: "numeric" }) : short(start) + " – " + short(end) + " " + b.slice(0, 4)}</b>${btn("›", () => move(1), "", b >= today)}${btn(
+         "↺",
+         () => {
+           s.anchor = today;
+           render();
+         },
+         "",
+         false,
+         t[32],
+       )}</div>`
+     : mode === 5
+       ? `<div class="row">${list(["from", "to"], (key, i) => `<label>${w[7 + i]}<input type="date" data-stat="${key}" value="${esc(s[key])}"></label>`)}</div>`
+       : `<b>${a} – ${b}</b>`
+ }
+ ${select("type", [["", w[6]], ...types.map((x) => [x, x])], s.type, w[6])}</section>`;
+  if (
+    end.getFullYear() - start.getFullYear() > 100 ||
+    !(start <= end) ||
+    a.length !== 10 ||
+    b.length !== 10
+  )
+    return html + "<section>" + w[22] + "</section></div>";
+  const matches = ([k, v]) => !s.type || v.title === s.type;
+  const logs = all.filter((x) => matches(x) && x[0] >= a && x[0] <= b),
+    byDay = new Map(logs);
+  const timed = logs.filter(([, v]) => v.seconds > 0),
+    seconds = timed.reduce((n, [, v]) => n + v.seconds, 0);
+  const time = (n) =>
+    n >= 3600
+      ? Math.floor(n / 3600) + " h " + pad(Math.floor(n / 60) % 60) + " min"
+      : duration(n);
+  const days = Math.round((end - start) / 86400000) + 1;
+  const [pa, pb] =
+    mode < 4
+      ? statBounds(mode, anchor, -1).map(stamp)
+      : [stamp(shift(start, -days)), stamp(shift(start, -1))];
+  const prev = all.filter((x) => matches(x) && x[0] >= pa && x[0] <= pb).length;
+  let total = 0,
+    done = 0,
+    idx = -1;
+  const months = new Map(),
+    groups = new Map(),
+    loads = new Map();
+  const bucket = (x) =>
+    days <= 31
+      ? stamp(x)
+      : days <= 100
+        ? stamp(shift(x, -weekday(x)))
+        : days <= 730
+          ? stamp(x).slice(0, 7)
+          : stamp(x).slice(0, 4);
+  // Aggregate long ranges by year, keeping the calendar bounded.
+  const first = history[0]?.[0];
+  for (let x = start; x <= end; x = shift(x, 1)) {
+    const k = stamp(x),
+      entry = byDay.get(k),
+      group = bucket(x);
+    if (!groups.has(group)) groups.set(group, { x, count: 0, seconds: 0 });
+    const g = groups.get(group);
+    if (entry) {
+      g.count++;
+      g.seconds += entry.seconds;
+    }
+    while (history[idx + 1]?.[0] <= k) idx++;
+    const plan = history[idx]?.[1][weekday(x)],
+      required = plan && (!s.type || plan === s.type);
+    if (required && k <= today) {
+      total++;
+      if (entry) done++;
+    }
+    if (days <= 731) {
+      const m = k.slice(0, 7);
+      if (!months.has(m)) months.set(m, { x, cells: [] });
+      const state = entry
+        ? "hit"
+        : required
+          ? k < today
+            ? "miss"
+            : "due"
+          : "";
+      months
+        .get(m)
+        .cells.push(
+          `<i class="${state}" title="${k} · ${esc(entry?.title || (required ? plan : w[14]))}"></i>`,
+        );
+    }
+  }
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  html += `<div class="hero metrics"><div><small>${t[25]}</small><strong>${logs.length}</strong>${mode !== 4 ? `<small>${w[18]} · ${prev}</small>` : ""}</div><div><small>${t[42]}</small><strong>${time(seconds)}</strong><small>${w[21]} · ${timed.length}</small></div><div><small>${w[9]}</small><strong>${timed.length ? time(Math.round(seconds / timed.length)) : "–"}</strong></div><div class="row"><div class="ring" style="--pct:${pct}%"><b>${total ? pct + "%" : "–"}</b></div><div><small>${w[10]}</small><b>${done} / ${total}</b></div></div></div>
+ ${first && first > a ? `<small>${w[20]} ${first}</small>` : ""}`;
+  const rows = [...groups.values()],
+    max = Math.max(1, ...rows.map((g) => (s.time ? g.seconds : g.count)));
+  const ordered = new Map();
+  for (const [k, v] of logs) {
+    const item = ordered.get(v.title) || { count: 0 };
+    item.count++;
+    item.icon = symbol(v.icon);
+    ordered.set(v.title, item);
+    for (const note of v.notes) {
+      const match = note.match(/^(.+) · (\d+(?:[.,]\d+)?) kg(?: |$)/);
+      if (!match) continue;
+      const kg = Number(match[2].replace(",", "."));
+      if (!Number.isFinite(kg)) continue;
+      if (!loads.has(match[1])) loads.set(match[1], []);
+      loads.get(match[1]).push([k, kg]);
+    }
+  }
+  html += `<div class="charts"><section><div class="row spread"><h2>${w[11]}</h2>${btn(
+    s.time ? t[42] + " · min" : t[25],
+    () => {
+      s.time = !s.time;
+      render();
+    },
+    "metric-toggle",
+  )}</div>
+ <div class="plot"><div class="bars ${mode === 3 ? "annual" : ""}" style="min-width:${mode === 3 ? 0 : rows.length * 35}px">${list(
+   rows,
+   (g) => {
+     const n = s.time ? g.seconds : g.count;
+     return `<div title="${short(g.x)} · ${s.time ? time(n) : n}"><small>${n ? (s.time ? Math.round(n / 60) || "<1" : n) : ""}</small><i style="height:${n ? Math.max(3, (132 * n) / max) : 3}px"></i><small>${days <= 31 ? g.x.getDate() : days <= 100 ? short(g.x) : days <= 730 ? `<span>${month(g.x)}</span><em>${g.x.getMonth() + 1}</em>` : g.x.getFullYear()}</small></div>`;
+   },
+ )}</div></div></section><section><h2>${w[12]}</h2>${
+   list(
+     [...ordered].sort((a, b) => b[1].count - a[1].count),
+     ([name, v], i) =>
+       `<div class="split"><div class="row spread"><b>${v.icon} ${esc(name)}</b><b>${v.count}</b></div><div><i style="width:${(100 * v.count) / logs.length}%;background:${["#315be0", "#078a79", "#8a62ce", "#ee9847"][i % 4]}"></i></div></div>`,
+   ) || w[17]
+ }</section></div>`;
+  if (months.size)
+    html += `<section><h2>${w[13]}</h2><div class="legend">${list(["hit", "miss", "due", ""], (c, i) => `<span><i class="${c}"></i> ${[t[25], w[15], w[16], w[14]][i]}</span>`)}</div><div class="maps">${list([...months.values()], ({ x, cells }) => `<div><b>${month(x)} ${x.getFullYear()}</b><div style="--skip:${weekday(x) + 1}">${cells.join("")}</div></div>`)}</div></section>`;
+  if (loads.size) {
+    const key = loads.has(s.exercise) ? s.exercise : loads.keys().next().value,
+      points = loads.get(key),
+      values = points.map((p) => p[1]),
+      low = Math.min(...values),
+      high = Math.max(...values);
+    const coords = points.map(([, v], i) => [
+      points.length === 1 ? 300 : 10 + (580 * i) / (points.length - 1),
+      high === low ? 70 : 130 - (120 * (v - low)) / (high - low),
+    ]);
+    html += `<section><div class="row spread"><h2>${w[19]}</h2>${select(
+      "exercise",
+      [...loads.keys()].map((x) => [x, x]),
+      key,
+      w[19],
+    )}</div><svg viewBox="0 0 600 145" width="100%"><polyline points="${coords.join(" ")}" fill="none" stroke="#2456da" stroke-width="3"/>${list(coords, ([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="#078a79"><title>${points[i].join(" · ")} kg</title></circle>`)}</svg><div class="row spread"><small>${points[0].join(" · ")} kg</small><b>Max ${high} kg</b><small>${points.at(-1).join(" · ")} kg</small></div></section>`;
+  }
+  return (
+    html +
+    `<h2>${t[34]}</h2><div class="log-grid">${list(logs.reverse(), ([k, v]) => `<section><small>${k} · ${v.seconds ? time(v.seconds) : "–"}</small><h3><span class="mark checked">✓</span> ${symbol(v.icon)} ${esc(v.title)}</h3>${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`) || w[17]}</div></div>`
+  );
+}
 class Panel extends HTMLElement {
   constructor() {
     super();
@@ -485,7 +765,7 @@ class Panel extends HTMLElement {
   async init() {
     const root = this.root,
       call = (args) => this.h.callWS({ type: "strivio/plan", ...args });
-    let { data, revision, private: restricted } = await call({});
+    let { data, revision, displayName, private: restricted } = await call({});
     let d = data || blank(),
       page = 0,
       date = new Date(),
@@ -496,6 +776,11 @@ class Panel extends HTMLElement {
       filter = "",
       busy = false,
       t;
+    const userName = displayName || this.h.user?.name;
+    const owner = userName
+      ? `<span class="owner"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>${esc(userName)}</span>`
+      : "";
+    if (!scheduleHistory(d).length) recordSchedule(d, stamp(new Date()));
     date.setHours(12, 0, 0, 0);
     const shift = (day, n) => {
       let x = new Date(day);
@@ -507,7 +792,17 @@ class Panel extends HTMLElement {
       if (n === 0) a.splice(i, 1);
       else a.splice(i + n, 0, a.splice(i, 1)[0]);
     };
+    const stats = {
+      mode: 3,
+      anchor: stamp(new Date()),
+      from: stamp(statBounds(3, new Date())[0]),
+      to: stamp(new Date()),
+      type: "",
+      time: false,
+      exercise: "",
+    };
     async function save(extra = {}) {
+      recordSchedule(d, stamp(new Date()));
       busy = true;
       root.querySelector("main").inert = true;
       try {
@@ -530,6 +825,8 @@ class Panel extends HTMLElement {
         let x = validate(JSON.parse(await file.text()));
         if (confirm(t[24])) {
           d = x;
+          stats.type = "";
+          stats.exercise = "";
           filter = "";
           session = null;
           await commit();
@@ -997,18 +1294,21 @@ ${btn(
           <div class="preview-body">${overview()}</div><div class="mobile-preview">${btn("↑ " + t[19], () => (panel.scrollTop = 0))}</div></section></div>`;
         panel.togglePreview = toggle;
       }
-      if (page === 2) {
-        let logs = Object.entries(d.log).sort().reverse(),
-          now = new Date(),
-          days = Array.from({ length: 7 }, (_, i) =>
-            shift(now, i - weekday(now)),
-          );
-        let planned = days.filter((x, i) => d.days[i].length),
-          count = planned.filter((x) => d.log[stamp(x)]).length;
-        html += `<h1>${t[2]}</h1><div class="hero">${t[26]}<h1>${count} / ${planned.length}</h1><progress max="${planned.length || 1}" value="${count}"></progress><div class="row spread"><span>${t[25]} · ${logs.length}</span><span>${t[42]} · ${duration(logs.reduce((a, [, v]) => a + v.seconds, 0))}</span></div></div><h2>${t[34]}</h2>${list(logs, ([k, v]) => `<section><small>${k} · ${duration(v.seconds)}</small><h3><span class="mark checked">✓</span> ${symbol(v.icon)} ${esc(v.title)}</h3>${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`)}`;
-      }
+      if (page === 2)
+        html += statView({
+          owner,
+          d,
+          s: stats,
+          t,
+          locale,
+          btn,
+          render,
+          fmt,
+          shift,
+          weekday,
+        });
       if (page === 3) {
-        html += `<h1>${t[3]}</h1><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
+        html += `<div class="row spread"><h1>${t[3]}</h1>${owner}</div><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
 <section><h2>${t[22]}</h2>${btn(
           "↓ JSON",
           () => {
@@ -1053,7 +1353,7 @@ ${
         "<style>" +
         css +
         "</style>" +
-        ([2, 3, 4].includes(page) ? '<main class="narrow">' : "<main>") +
+        ([3, 4].includes(page) ? '<main class="narrow">' : "<main>") +
         html +
         "</main>";
       if (page === 5) focusExercise();
@@ -1072,6 +1372,13 @@ ${
       };
       root.querySelector("main").onchange = (e) => {
         let el = e.target;
+        if (el.dataset.stat) {
+          const key = el.dataset.stat;
+          stats[key] = key === "mode" ? Number(el.value) : el.value;
+          if (key === "mode") stats.anchor = stamp(new Date());
+          render();
+          return;
+        }
         if (el.id === "file") restore(el.files[0]);
         if (el.id === "lang") {
           d.lang = el.value;
