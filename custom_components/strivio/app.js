@@ -551,6 +551,7 @@ function dictationPreferences(uid, changed) {
 }
 
 const choiceIcons = {
+  "alarm-sound": '<path d="M4 9h4l5-4v14l-5-4H4zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
   mode: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/>',
   type: '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   lang: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
@@ -907,6 +908,7 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .alarm .sound-switch{background:#dce4f2;border-radius:28px;position:relative;width:54px;height:32px;min-height:32px;flex:none;padding:0}
 .sound-switch span{display:block;width:24px;height:24px;margin:4px;border-radius:50%;background:white;box-shadow:0 1px 5px #172f5440;transition:transform .15s}
 .sound-switch[aria-checked=true]{background:#2456da}.sound-switch[aria-checked=true] span{transform:translateX(22px)}
+.retry-alarm[hidden]{display:none}
 .alarm h2{flex:1}.alarm .listen{display:inline-flex;align-items:center;gap:8px}.alarm .listen svg{width:18px}
 .timer-editor{background:white;border:none;border-radius:24px;box-shadow:0 18px 70px #09193a44;width:min(410px,94vw);padding:20px;color:#15294b}
 .timer-editor::backdrop{background:#101f47a8;backdrop-filter:blur(4px)}
@@ -1023,34 +1025,70 @@ const alarmText = {
   it: "Allarme a fine timer|Ascolta|Durata della serie|Accorcia/Prolunga|Solo questa serie. Timer in pausa durante la modifica.|Audio non disponibile. Controlla il browser.",
   pt: "Alarme no fim do temporizador|Ouvir|Ajustar duração|Encurtar/Prolongar|Só nesta série. Temporizador em pausa durante a edição.|Som indisponível. Verifica o navegador.",
 };
+const soundLabels = {
+  pl: "Dźwięk alarmu|Trzy sygnały|Dzwonek|Puls|Syrena|Ponów alarm",
+  en: "Alarm sound|Three beeps|Chime|Pulse|Siren|Retry alarm",
+  de: "Alarmton|Drei Pieptöne|Glocke|Puls|Sirene|Alarm erneut abspielen",
+  es: "Sonido de alarma|Tres pitidos|Campana|Pulso|Sirena|Reintentar alarma",
+  fr: "Son de l’alarme|Trois bips|Carillon|Pulsation|Sirène|Réessayer l’alarme",
+  it: "Suono della sveglia|Tre bip|Campanello|Impulso|Sirena|Riprova allarme",
+  pt: "Som do alarme|Três sinais|Campainha|Pulso|Sirene|Repetir alarme",
+};
+const alarmSounds = {
+  beep: { tones: [880, 880, 880], gap: 0.28, length: 0.21 },
+  chime: { tones: [660, 1320], gap: 0.24, length: 1.1 },
+  pulse: { tones: Array(6).fill(440), gap: 0.15, length: 0.13, wave: "triangle" },
+  siren: { tones: [980, 620, 980, 620], gap: 0.32, length: 0.44 },
+};
 function timerAudio() {
   let ctx;
   async function prepare() {
+    let timeout;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!ctx || ctx.state === "closed") ctx = new Audio();
-      if (ctx.state !== "running") await ctx.resume();
+      if (ctx.state !== "running") {
+        // Start a source within the tap, before yielding to Safari's resume().
+        const source = ctx.createBufferSource();
+        source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        source.connect(ctx.destination);
+        source.start();
+        await Promise.race([
+          ctx.resume(),
+          new Promise(resolve => { timeout = setTimeout(resolve, 1500); }),
+        ]);
+      }
       return ctx.state === "running";
     } catch {
       return false;
+    } finally {
+      clearTimeout(timeout);
     }
   }
-  async function play() {
-    if (!(await prepare())) return false;
-    for (const offset of [0, 0.28, 0.56]) {
-      const start = ctx.currentTime + offset,
-        osc = ctx.createOscillator(),
-        gain = ctx.createGain();
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.17, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.22);
+  async function play(key, current = () => true) {
+    if (!(await prepare()) || !current()) return false;
+    const { tones, gap, length, wave } =
+      Object.hasOwn(alarmSounds, key) ? alarmSounds[key] : alarmSounds.beep;
+    try {
+      const now = ctx.currentTime;
+      tones.forEach((frequency, index) => {
+        const start = now + index * gap,
+          osc = ctx.createOscillator(),
+          gain = ctx.createGain();
+        osc.type = wave || "sine";
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(0.17, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + length + 0.01);
+      });
+      return true;
+    } catch {
+      return false;
     }
-    return true;
   }
   return { prepare, play, close: () => ctx?.close().catch(() => {}) };
 }
@@ -2122,6 +2160,10 @@ class Panel extends HTMLElement {
     let calendarDay = stamp(new Date());
     this.onHidden = () => {
       if (document.hidden) this.stopSpeech?.();
+      else if (session?.start && d.timerAlarm === true) {
+        audio.prepare();
+        this.tick();
+      }
     };
     this.tick = () => {
       if (calendarDay !== stamp(new Date()) && !busy) {
@@ -2137,9 +2179,19 @@ class Panel extends HTMLElement {
       const display = root.querySelector(".setclock");
       if (display && session) {
         const { value, expired, side, minimum, progress } = setTime(session);
-        if (expired && !session.sounded && session.start) {
-          session.sounded = true;
-          if (d.timerAlarm === true) audio.play();
+        const retry = display.querySelector(".retry-alarm");
+        if (!expired && retry) retry.hidden = true;
+        if (expired && !session.sounded && session.start && d.timerAlarm === true &&
+            !document.hidden && !display.dataset.playing && retry?.hidden) {
+          display.dataset.playing = "1";
+          const current = () => display.isConnected && !document.hidden &&
+            session?.start && setTime(session).expired;
+          audio.play(d.alarmSound, current).then(ok => {
+            delete display.dataset.playing;
+            if (!current()) return;
+            if (ok) session.sounded = true;
+            else retry.hidden = false;
+          });
         }
         const bar = display.querySelector("progress");
         if (bar) bar.value = progress;
@@ -2617,7 +2669,8 @@ ${list(plan, (k, i) => {
         const pause = async () => {
           if (running) {
             panel.stopSpeech?.();
-            if (!session.hold) session.setMs += Date.now() - session.setStart;
+            if (session.hold && d.timerAlarm === true) audio.prepare();
+     if (!session.hold) session.setMs += Date.now() - session.setStart;
             trackSection(session);
             session.ms += Date.now() - running;
             session.start = 0;
@@ -2738,7 +2791,10 @@ ${list(plan, (k, i) => {
           ${running ? "" : `<b>${l[3]}</b>`}</div>
           <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
           <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
- <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
+ <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong><button hidden class="retry-alarm" data-a="${actions.push(() => {
+   root.querySelector(".retry-alarm").hidden = true;
+   panel.tick();
+ }) - 1}">🔊 ${soundLabels[locale].split("|")[5]}</button>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
  ${btn(
    choiceSvg(
      session.hold
@@ -2746,6 +2802,7 @@ ${list(plan, (k, i) => {
        : '<path d="M8 5v14m8-14v14" stroke-width="3"/>',
    ),
    () => {
+     if (session.hold && d.timerAlarm === true) audio.prepare();
      if (!session.hold) session.setMs += Date.now() - session.setStart;
      session.setStart = Date.now();
      session.hold = !session.hold;
@@ -2858,7 +2915,8 @@ ${list(plan, (k, i) => {
           weekday,
         });
       if (page === 3) {
-        const alarm = alarmText[locale].split("|");
+        const alarm = alarmText[locale].split("|"),
+          sounds = soundLabels[locale].split("|");
         html += `<div class="row spread"><h1>${t[3]}</h1>${owner}</div><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
 <section><label>${et[0]}<select id="estimate-mode">${list(modes, (m, i) => `<option value="${m}" ${m === mode ? "selected" : ""}>${et[i + 1]}</option>`)}</select></label><p><small>${et[5]}</small></p></section>
 <section class="alarm"><div class="row spread"><h2>${alarm[0]}</h2><button type="button" class="sound-switch" role="switch" aria-label="${alarm[0]}" aria-checked="${d.timerAlarm === true}" data-a="${
@@ -2870,12 +2928,13 @@ ${list(plan, (k, i) => {
             else d.timerAlarm = old;
           }) - 1
         }"><span></span></button></div>
+ <label>${sounds[0]}<select id="alarm-sound">${list(Object.keys(alarmSounds), (key, i) => `<option value="${key}" ${key === d.alarmSound ? "selected" : ""}>${sounds[i + 1]}</option>`)}</select></label>
  ${btn(
    choiceSvg('<path d="M4 9h4l5-4v14l-5-4H4zM16 8q4 4 0 8m3-11q7 7 0 14"/>') +
      alarm[1],
    async () => {
      const status = root.querySelector(".alarm small");
-     status.textContent = (await audio.play()) ? "" : alarm[5];
+     status.textContent = (await audio.play(d.alarmSound)) ? "" : alarm[5];
    },
    "listen",
  )} <small role="status"></small></section>
@@ -2993,6 +3052,10 @@ ${
           if (key === "mode") stats.anchor = stamp(new Date());
           render();
           return;
+        }
+        if (el.id === "alarm-sound") {
+          d.alarmSound = el.value;
+          commit();
         }
         if (el.id === "estimate-mode") {
           d.estimateMode = el.value;
