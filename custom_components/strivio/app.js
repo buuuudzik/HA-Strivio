@@ -833,7 +833,7 @@ details[data-row]>.row:last-child{padding-bottom:14px}
 .range .jump{font-size:12px;color:#2456da;background:white}
 .resume{background:#dce7ff;color:#133b96;padding:14px;border-radius:16px;margin:12px 0}
 .clock{font-size:23px;font-weight:750;font-variant-numeric:tabular-nums}
-.eta{display:inline-flex;align-items:center;margin:3px 4px;padding:3px 8px;white-space:nowrap;background:#e6efff;color:#224896;border-radius:10px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}.eta.lower{background:#fff1cd;color:#794610}.outline details{background:#f4f6fb;padding:12px;border-radius:14px;box-shadow:none}.outline details.here{box-shadow:inset 3px 0 #315be0;background:#edf3ff}.outline summary small{display:block;margin-left:17px}.outline details[open] summary{margin-bottom:10px}.outline{padding:14px}
+.eta{display:inline-flex;align-items:center;margin:3px 4px;padding:3px 8px;white-space:nowrap;background:#e6efff;color:#224896;border-radius:10px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}.eta.lower{background:#fff1cd;color:#794610}.outline details{background:#f4f6fb;padding:12px;border-radius:14px;box-shadow:none}.outline details.here{box-shadow:inset 3px 0 #315be0;background:#edf3ff}.outline summary>small{display:block;margin-left:17px}.outline details[open] summary{margin-bottom:10px}.outline{padding:14px}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
 .tabs button{flex:1;font-size:13px}
 .outline h3{margin:18px 0 6px;font-size:15px}
@@ -862,7 +862,6 @@ details[data-row]>.row:last-child{padding-bottom:14px}
  .hero{padding:28px}
  .work .hero{padding:34px}
  .work h1{font-size:38px}
- .work .focus{position:sticky;top:20px}
  .work .cta{min-height:54px}
  .outline{padding:20px;position:sticky;top:16px}
  .preview-body{max-height:calc(100dvh - 212px);overflow:auto;scrollbar-gutter:stable;min-height:180px;padding-right:6px}
@@ -875,7 +874,6 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .note-tools button{display:inline-flex;align-items:center;gap:4px;padding:7px 10px;font-size:13px}
 .note-tools .recording{background:#ffe5e7;color:#9e1426}
 .note-tools svg{height:18px;width:18px}.note-text{white-space:pre-wrap}
-.work .focus:has(.large){position:static}
 .work .row input{font-size:16px}
 .week .dayname{max-width:100%}
 @container(max-width:400px){.week .dayname{font-size:9px}.week{gap:2px}.range b{font-size:12px}.range{gap:4px}.agenda{padding:10px}.agenda button{gap:6px;font-size:13px}.work section{padding:12px}}
@@ -883,7 +881,6 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .symbols{display:flex;flex-wrap:wrap;gap:6px}.symbols button{width:46px;font-size:21px;padding:4px}
 .icon-select{padding:10px 16px}.icon-select summary{font-size:14px;color:#425781}.icon-select .symbols{margin-top:12px}
 .mark:not(.checked){font-size:16px}
-.mobile-preview{display:none}@container(max-width:919px){.mobile-preview{display:flex;gap:6px;margin:12px 0}.mobile-preview button{flex:1;font-size:13px}}
 .choice{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 13px;background:#f3f6fc;border:1px solid #dfe6f3;color:#193568;font-weight:600;text-align:left;transition:background .15s,border-color .15s}
 .choice span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .choice svg,.choice-menu svg{flex:none;width:19px;height:19px;color:#3865cf}
@@ -917,8 +914,63 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .time-preview small{color:#dae5ff}.time-preview output{font-size:clamp(23px,7vw,34px);font-weight:800;font-variant-numeric:tabular-nums;color:#cefb69}
 .time-preview button{background:white;color:#193568;padding:8px;font-size:14px}.time-preview b{font-variant-numeric:tabular-nums}
 .timer-mode{display:flex;gap:4px;padding:4px;border-radius:16px;background:#edf2fa;margin-top:14px}.timer-mode button{flex:1;background:transparent}.timer-mode [aria-pressed=true]{background:white;color:#1746be;box-shadow:0 2px 6px #15294b1a}
-.work-end{display:grid;gap:12px;justify-items:start;margin:16px 0}.work-end .wide{margin:0}.work-end .danger{padding-inline:18px}
 .timer-editor .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.quick button{padding:4px;font-size:13px}.quick [aria-pressed=true]{background:#2456da;color:white}
+main.session-page{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;padding:0;max-width:none}
+.training-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:14px}
+.training-content,.work-controls{width:100%;max-width:820px;margin:auto;padding:16px 14px}
+.training-content{padding-bottom:24px}
+.work-controls{background:white;border-top:1px solid #dfe6f3;box-shadow:0 -6px 24px #1026540a;padding:9px 12px calc(9px + env(safe-area-inset-bottom));display:grid;gap:8px;align-items:center;margin-block:0;z-index:2}
+.work-controls>div{display:flex;align-items:stretch;gap:8px;min-width:0}
+.work-controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;line-height:1.2}
+.work-controls .skip{color:#814009;background:#ffedd2}
+.work-controls .danger{background:#fff0ee;color:#aa2936}
+.work-controls .wide{flex:1;margin:0}
+.work-controls .pause-action{background:#e8efff;color:#1846b3}
+.work-controls .back-step{min-width:44px;font-size:20px}
+.work-controls .mobile-choice{flex:1;background:#f1f5fb;color:#213e77}
+.work-controls svg{width:18px;height:18px;flex-shrink:0}
+.work-controls .work-end{padding-top:8px;border-top:1px solid #e8edf5}
+.work-controls .work-end .danger{margin-left:auto}
+.work>.outline{display:none}
+.preview-modal{padding:0;border:0;border-radius:22px;width:min(94vw,600px);max-width:100%;max-height:90dvh;color:#17233b;background:white;box-shadow:0 20px 60px #10254d45;overflow:hidden}
+.preview-modal::backdrop{background:#0b1c42a3;backdrop-filter:blur(4px)}
+.preview-modal .outline{margin:0;padding:14px;box-shadow:none;display:flex;flex-direction:column;max-height:88dvh}
+.preview-modal .tabs{flex:none;align-items:center}
+.preview-modal .tabs button{padding-inline:6px}
+.tabs .close-preview{flex:none;width:44px;font-size:23px;background:#f1f4fa}
+.preview-modal .preview-body{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+.preview-modal .outline h3{margin-top:4px}
+.work>.outline .close-preview{display:none}
+@container(max-width:500px){
+ .work-controls{padding-inline:8px;gap:6px}
+ .work-controls>div{gap:6px}
+ .work-controls button{padding:7px 8px;font-size:13px}
+ .work-controls .step-actions button{font-size:14px}
+ .work-controls .work-end{padding-top:6px}
+ .work-controls .mobile-choice svg{display:none}
+ .training-content{padding-top:12px}
+ .training-content header{margin-bottom:12px}
+ .training-content .hero{padding:18px}
+}
+@container(min-width:920px){
+ .training-content,.work-controls{max-width:1380px;padding-inline:3.4%}
+ .training-content{padding-top:22px}
+ .work>.outline{display:block}
+ .training-scroll{scrollbar-gutter:stable}
+ .work-controls{grid-template-columns:auto minmax(295px,1fr) minmax(280px,34%);padding-block:12px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;gap:14px}
+ .work-controls .mobile-choice{display:none}
+ .work-controls .work-end{border:0;padding:0}
+ .work-controls button{min-height:48px}
+ .work-controls .wide{flex:auto;width:auto}
+ .work-controls .cta{min-width:130px}
+ .work .preview-body{min-height:0;max-height:calc(100dvh - 222px)}
+}
+@media(max-height:500px){
+ .work-controls{gap:4px;padding-block:4px}
+ .work-controls button{min-height:36px;font-size:12px;padding:5px 7px}
+ .work-controls .work-end{padding:0;border:0}
+ @container(min-width:590px) and (max-width:919px){.work-controls{grid-template-columns:1fr 1fr}.work-controls .work-end{grid-column:span 2}}
+}
 `;
 const setLabels = {
   pl: "Minutnik|Stoper|Pomiń serię|Pomiń pozostałe i zakończ|Częściowe|Pominięte serie|Wykonane serie|Czas minął|Od nowa|Pominięto|Strona",
@@ -2115,6 +2167,11 @@ class Panel extends HTMLElement {
     }
     function render() {
       if (page === 5) rememberSections();
+      const lastScroll = root.querySelector(".training-scroll");
+      const scrollY =
+        lastScroll?.dataset.step === String(session?.index)
+          ? lastScroll.scrollTop
+          : 0;
       panel.stopSpeech?.();
       if (d.paused && (!validPause(d.paused) || d.log[d.paused.id]))
         delete d.paused;
@@ -2602,9 +2659,13 @@ ${list(plan, (k, i) => {
           preview = mode;
           const el = root.querySelector(".preview-body");
           el.innerHTML = overview();
+          el.scrollTop = 0;
           focusExercise();
-          for (const b of root.querySelectorAll(".tabs button"))
-            b.classList.toggle("cta", Number(b.dataset.mode) === preview);
+          for (const b of root.querySelectorAll(".tabs [data-mode]")) {
+            const selected = Number(b.dataset.mode) === preview;
+            b.classList.toggle("cta", selected);
+            b.setAttribute("aria-pressed", selected);
+          }
         };
         const overview = () =>
           list(sections, (part, p) => {
@@ -2631,21 +2692,37 @@ ${list(plan, (k, i) => {
               .filter(Boolean).length;
             return `<details data-part="${p}" class="${p === x.p ? "here" : ""}" ${opened.has(p) ? "open" : ""}><summary>${heading}<small>${p === x.p ? l[5] + " · " : ""}${t[10]} ${completed}/${partSteps.length} ${timing}</small></summary>${content}</details>`;
           });
+        const openPreview = (mode) => {
+          const modal = root.querySelector(".preview-modal"),
+            outline = root.querySelector(".work>.outline");
+          if (!outline || modal.open) return;
+          panel.stopSpeech?.();
+          modal.append(outline);
+          modal.showModal();
+          toggle(mode);
+          const observer = new ResizeObserver(() => {
+            if (
+              modal.open &&
+              !root.querySelector(".mobile-choice").getClientRects().length
+            )
+              modal.close();
+          });
+          panel.previewObserver = observer;
+          observer.observe(panel);
+          modal.onclose = () => {
+            observer.disconnect();
+            if (!modal.isConnected) return;
+            root.querySelector(".work")?.append(outline);
+            focusExercise();
+          };
+          modal.onclick = (e) => {
+            if (e.target === modal || e.target.closest(".close-preview"))
+              modal.close();
+          };
+        };
         html += `<div class="columns work"><div class="focus">
           <div class="row spread"><b>${symbol(session.icon)} ${t[13]} ${x.p + 1}/${sections.length}</b><time class="clock">${duration(elapsed())}</time>
-          ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, "cta")}</div>
-          ${
-            !running
-              ? `<div class="row resume"><b>✓ ${l[3]}</b>${btn(
-                  l[2],
-                  () => {
-                    session = null;
-                    go(0);
-                  },
-                  "grow",
-                )}</div>`
-              : ""
-          }
+          ${running ? "" : `<b>${l[3]}</b>`}</div>
           <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
           <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
  <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
@@ -2692,15 +2769,31 @@ ${list(plan, (k, i) => {
      : ""
  }</div></div>
           ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}</div>` : ""}
-          <div class="row">${btn(
-            "←",
-            () => {
-              jump(i - 1);
-            },
-            "",
-            !i || !running,
-            t[19],
-          )}
+          ${steps[i + 1] ? "<small>" + t[45] + " · " + esc(steps[i + 1].name) + "</small>" : ""}
+          ${
+            running
+              ? `<section>
+          ${noteField(t[18], x.note.text, (val) => (x.note.text = val), fields)}
+          <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
+              : ""
+          }
+          </div>
+          <section class="outline"><div class="tabs">${list([1, 0], (m) => `<button type="button" data-mode="${m}" aria-pressed="${preview === m}" class="${preview === m ? "cta" : ""}">${l[m]}</button>`)}<button class="close-preview" autofocus aria-label="${t[19]}" type="button">×</button></div>
+          <div class="preview-body">${overview()}</div></section></div></div></div>
+          <footer class="work-controls">
+          <div class="work-tools">${list([1, 0], (m) => btn(choiceSvg('<path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/>') + l[m], () => openPreview(m), "mobile-choice"))}
+          ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, running ? "pause-action" : "cta")}</div>
+          ${
+            running
+              ? `          <div class="step-actions">${btn(
+                  "←",
+                  () => {
+                    jump(i - 1);
+                  },
+                  "back-step",
+                  !i || !running,
+                  t[19],
+                )}
           ${btn(z[2], () => advance(0), "skip", !running)}
           ${btn(
             "✓ " + (steps[i + 1] ? t[16] : t[17]),
@@ -2708,19 +2801,15 @@ ${list(plan, (k, i) => {
             "cta grow",
             !running,
           )}</div>
-          ${steps[i + 1] ? "<small>" + t[45] + " · " + esc(steps[i + 1].name) + "</small>" : ""}
-          <div class="mobile-preview">${list([1, 0], (m) =>
-            btn("☷ " + l[m], () => {
-              toggle(m);
-              root.querySelector(".outline").scrollIntoView();
-            }),
-          )}</div>
-          ${
-            running
-              ? `<section>
-          ${noteField(t[18], x.note.text, (val) => (x.note.text = val), fields)}
-          <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
-              : ""
+`
+              : `<div class="step-actions">${btn(
+                  l[2],
+                  () => {
+                    session = null;
+                    go(0);
+                  },
+                  "grow",
+                )}</div>`
           }
           <div class="work-end">${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
           ${btn(
@@ -2737,9 +2826,7 @@ ${list(plan, (k, i) => {
             },
             "danger",
           )}
-          </div></div>
-          <section class="outline"><div class="tabs">${list([1, 0], (m) => '<button type="button" data-mode="' + m + '" class="' + (preview === m ? "cta" : "") + '">' + l[m] + "</button>")}</div>
-          <div class="preview-body">${overview()}</div><div class="mobile-preview">${btn("↑ " + t[19], () => (panel.scrollTop = 0))}</div></section></div>`;
+          </div></footer><dialog aria-label="${t[27]}" class="preview-modal"></dialog>`;
         panel.togglePreview = toggle;
       }
       if (page === 2)
@@ -2821,16 +2908,19 @@ ${
           ) +
           "</nav>";
       const focusedChoice = root.activeElement?.dataset.choice;
+      panel.previewObserver?.disconnect();
       panel.closeChoice?.();
       root.innerHTML =
         "<style>" +
         css +
         "</style>" +
-        (page === 4
-          ? '<main class="narrow section-editor"><div class="edit-content">'
-          : page === 3
-            ? '<main class="narrow">'
-            : "<main>") +
+        (page === 5
+          ? '<main class="session-page"><div class="training-scroll"><div class="training-content">'
+          : page === 4
+            ? '<main class="narrow section-editor"><div class="edit-content">'
+            : page === 3
+              ? '<main class="narrow">'
+              : "<main>") +
         html +
         "</main>";
       if (page === 4) {
@@ -2838,7 +2928,12 @@ ${
           el.exerciseRow = draft.rows[el.dataset.row];
         revealRow = null;
       }
+      for (const trigger of root.querySelectorAll(".mobile-choice"))
+        trigger.setAttribute("aria-haspopup", "dialog");
       if (page === 5) {
+        const scroller = root.querySelector(".training-scroll");
+        scroller.dataset.step = session.index;
+        scroller.scrollTop = scrollY;
         focusExercise();
         panel.tick();
       }
@@ -2911,6 +3006,8 @@ ${
   }
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.previewObserver?.disconnect();
+    this.root.querySelector(".preview-modal[open]")?.close();
     this.audio?.close();
     this.closeChoice?.();
     this.voice?.disconnect();
