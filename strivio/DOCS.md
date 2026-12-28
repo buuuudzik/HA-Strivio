@@ -12,6 +12,12 @@ Choose icons for variants and weekdays. During training, preview the current sec
 
 Statistics and Settings show the current account name. Filter by period and workout type. Counts include manually checked days. Average time uses timed workouts only. Schedule changes are recorded on save. Dates before the first recorded schedule do not count as missed. Weight charts use exercise names and recorded kg values.
 
+### Sets and timing
+
+Each account has its own section library. Check the name in Sections before editing or importing a plan. The set clock starts automatically. Enter 2 min, 30 s or 01:30 for a countdown. Rep counts get a stopwatch. Pause or reset the set clock independently. Workout pause saves both clocks and the set results. The timer never marks a set complete automatically.
+
+Next confirms the current set. Skip set records a missed set. Skip remaining sets and finish includes the current set. A partial workout contributes to activity and time but does not count as fully completed. History shows each recorded set in order. Manual checks and older entries without set data are excluded from set totals.
+
 ## Polski
 
 Uruchom aplikację i otwórz interfejs WWW. Możesz włączyć widoczność na pasku bocznym.
@@ -23,3 +29,11 @@ bieżącego konta. Karty pulpitu korzystają wyłącznie z danych integracji HAC
 Wybierz ikony wariantów i dni tygodnia. W trakcie treningu możesz podejrzeć bieżącą sekcję lub cały trening. Przed zamknięciem wybierz Pauzę, aby zapisać jeden trening do końca dnia według czasu urządzenia. Każde pole notatek możesz powiększyć. Dyktowanie wymaga obsługiwanej przeglądarki i dostępu do mikrofonu. Przeglądarka może przesłać nagranie do dostawcy usługi rozpoznawania mowy.
 
 Statystyki i Ustawienia pokazują nazwę bieżącego konta. Wybierz okres i rodzaj treningu. Dotknij przycisku na wykresie aktywności, aby przełączyć liczbę treningów na minuty. Ręczne odhaczenie liczy się do ukończonych treningów. Średni czas obejmuje wyłącznie treningi z pomiarem. Realizacja planu obejmuje zaplanowane dni do dziś od pierwszego zapisu harmonogramu. Wcześniejsze dni nie są oznaczane jako pominięte. Wykres ciężaru grupuje wpisy według nazwy ćwiczenia i korzysta z zapisanych wartości w kg.
+
+### Serie i czas
+
+Każde konto HA ma osobną bibliotekę sekcji. Przed edycją lub importem sprawdź nazwę konta. Zegar startuje z każdą serią. Wpisz 2 min, 30 sek. lub 01:30, aby włączyć minutnik. Przy powtórzeniach działa stoper. Dla „30 sek. na stronę” minutnik odlicza dwukrotnie i wskazuje zmianę strony. Dla „30–45 sek.” odlicza 45 sekund i zaznacza osiągnięcie minimum po 30 sekundach. Pauza zegara serii nie zatrzymuje czasu całego treningu. Pauza treningu zapisuje oba zegary i wyniki serii.
+
+Upływ czasu nie zalicza serii. Dalej lub Zakończ potwierdza jej wykonanie. Pomiń serię zapisuje ją jako niewykonaną. Pomiń pozostałe i zakończ obejmuje także bieżącą serię. Strzałka wstecz pozwala poprawić poprzednią serię i uruchamia jej zegar od początku.
+
+Trening częściowy wlicza się do aktywności i czasu, a do realizacji planu liczą się tylko pełne treningi. W historii rozwiń Wykonane serie, aby zobaczyć wyniki w kolejności wykonania. Treningi odhaczone ręcznie i starsze wpisy bez danych o seriach nie zwiększają liczników serii.

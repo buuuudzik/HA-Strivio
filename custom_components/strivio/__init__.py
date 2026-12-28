@@ -37,7 +37,13 @@ async def async_setup_entry(hass, entry):
                     connection.send_error(msg["id"], "unauthorized", "Admin only")
                     return
                 data = current["data"] or {}
-                result = {"total": len(data.get("log", {}))}
+                result = {"total": sum(
+                    1 for entry in data.get("log", {}).values()
+                    if isinstance(entry, dict) and not any(
+                        "0" in str(row.get("results", ""))
+                        for row in (entry.get("sets") or []) if isinstance(row, dict)
+                    )
+                )}
                 if msg["card"] == "zone":
                     result = {"days": data.get("days"), "names": {
                         k: v["name"] for k, v in data.get("items", {}).items()

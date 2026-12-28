@@ -55,7 +55,15 @@ function validate(d) {
         str(v.title) &&
         Number.isFinite(v.seconds) &&
         Array.isArray(v.notes) &&
-        v.notes.every(str),
+        v.notes.every(str) &&
+        (v.sets === undefined ||
+          (Array.isArray(v.sets) &&
+            v.sets.every(
+              (r) =>
+                str(r.name) &&
+                str(r.results) &&
+                /^[01]{1,100}$/.test(r.results),
+            ))),
     )
   )
     throw Error();
@@ -163,6 +171,11 @@ function validPause(s) {
     !/^\d{4}-\d\d-\d\d$/.test(s.id) ||
     !Number.isInteger(s.index) ||
     s.index < 0 ||
+    (s.results !== undefined &&
+      (!Array.isArray(s.results) ||
+        s.results.length !== s.index ||
+        !s.results.every((n) => n === 0 || n === 1))) ||
+    (s.setMs !== undefined && (!Number.isFinite(s.setMs) || s.setMs < 0)) ||
     !Number.isFinite(s.ms) ||
     s.ms < 0 ||
     !Array.isArray(s.sections) ||
@@ -368,7 +381,7 @@ function attachNotes(root, lang) {
 let speechAccepted = false;
 
 const css = `
-.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
+.stats .partial,.incomplete{background:#ffdf9a;color:#723c00;border-radius:12px}.setclock{background:#ffffff16;border-radius:15px;padding:10px 12px;gap:6px}.setclock strong{display:block;font:750 32px/1.1 system-ui;font-variant-numeric:tabular-nums}.setclock.threshold{background:#087966}.setclock.expired{background:#cefb69;color:#142545}.setclock.expired small{color:#142545}.setclock button{min-width:42px;background:#ffffff33}.work .skip{color:#814009;background:#ffedd2}.setinfo{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}.setinfo b{display:block;font-size:21px}.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
 .stats .sf,.metrics,.charts,.log-grid,.maps{display:grid;gap:14px;align-items:center}
 .stats select,.stats input{min-width:0;max-width:100%}.stats .row select{width:auto;max-width:60%}
 .stats .sf>* ,.charts>*,.metrics>*{min-width:0}
@@ -492,6 +505,80 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .mark:not(.checked){font-size:16px}
 .mobile-preview{display:none}@container(max-width:919px){.mobile-preview{display:flex;gap:6px;margin:12px 0}.mobile-preview button{flex:1;font-size:13px}}
 `;
+const setLabels = {
+  pl: "Minutnik|Stoper|Pomiń serię|Pomiń pozostałe i zakończ|Częściowe|Pominięte serie|Wykonane serie|Czas minął|Od nowa|Pominięto|Strona",
+  en: "Countdown|Stopwatch|Skip set|Skip remaining sets and finish|Partial|Skipped sets|Completed sets|Time up|Reset|Skipped|Side",
+  de: "Countdown|Stoppuhr|Satz auslassen|Rest überspringen und beenden|Teilweise|Ausgelassene Sätze|Erledigte Sätze|Zeit abgelaufen|Zurücksetzen|Ausgelassen|Seite",
+  es: "Temporizador|Cronómetro|Saltar serie|Saltar el resto y terminar|Parciales|Series omitidas|Series completadas|Tiempo agotado|Reiniciar|Omitido|Lado",
+  fr: "Minuteur|Chronomètre|Passer la série|Passer le reste et terminer|Partiel|Séries sautées|Séries réalisées|Temps écoulé|Réinitialiser|Ignoré|Côté",
+  it: "Timer|Cronometro|Salta serie|Salta il resto e termina|Parziali|Serie saltate|Serie completate|Tempo scaduto|Azzera|Saltato|Lato",
+  pt: "Temporizador|Cronómetro|Saltar série|Saltar restantes e terminar|Parciais|Séries ignoradas|Séries concluídas|Tempo esgotado|Reiniciar|Ignorado|Lado",
+};
+function targetSeconds(text) {
+  const value = text.toLowerCase().trim();
+  const clock = value.match(/^(\d{1,3}):([0-5]\d)$/);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const m = value.match(
+    /^(?:(\d{1,3}(?:[.,]\d+)?)\s*(?:min(?:ut(?:a|y|e|es|en|i|o|os)?)?|m)\.?\s*)?(?:(\d{1,4})\s*(?:s|sek(?:und(?:a|y|e|en)?)?|sec(?:ond(?:s|i|es|e|o)?)?|seg(?:undos?)?)\.?)?$/,
+  );
+  return m
+    ? Math.round(
+        Number((m[1] || "0").replace(",", ".")) * 60 + Number(m[2] || 0),
+      )
+    : 0;
+}
+function setTiming(text) {
+  const side = text.match(
+    /^(.+?)\s+(?:na stronę|w każdą stronę|na nogę|per side|each side|pro seite|por lado|par côté|per lato)$/i,
+  );
+  if (side) {
+    const half = targetSeconds(side[1]);
+    return { target: half * 2, half };
+  }
+  const range = text.match(/^(\d+)\s*[-–—]\s*(\d+)\s*([^\d]+)$/);
+  if (range) {
+    const min = targetSeconds(range[1] + range[3]),
+      target = targetSeconds(range[2] + range[3]);
+    if (min > 0 && target > min) return { target, min };
+  }
+  return { target: targetSeconds(text) };
+}
+function setTime(s, now = Date.now()) {
+  const ms = s.setMs + (s.start && !s.hold ? now - s.setStart : 0);
+  const { target, half, min } = setTiming(s.steps[s.index].reps);
+  const sec = Math.max(0, Math.floor(ms / 1000)),
+    left = target ? Math.max(0, target - sec) : sec;
+  return {
+    value: half && left > half ? left - half : left,
+    expired: !!target && left === 0,
+    side: half ? (sec >= half ? 2 : 1) : 0,
+    minimum: !!min && sec >= min,
+  };
+}
+function setRecord(s) {
+  let start = 0;
+  return s.notes.map((note) => {
+    const n = s.steps[start].count;
+    const results = s.results.slice(start, start + n).join("");
+    start += n;
+    return { name: note.name, results };
+  });
+}
+function counts(v) {
+  const bits = Array.isArray(v?.sets)
+    ? v.sets.map((r) => r?.results).join("")
+    : "";
+  return { done: bits.split("1").length - 1, skip: bits.split("0").length - 1 };
+}
+const complete = (v) => !!v && !counts(v).skip;
+const activeLog = (v) => complete(v) || counts(v).done > 0;
+function badge(v, z) {
+  const { done, skip } = counts(v);
+  return skip
+    ? `<span class="mark incomplete" title="${done ? z[4] : z[9]}">${done ? "◐" : "×"}</span>`
+    : '<span class="mark checked">✓</span>';
+}
+
 const statWords = {
   pl: "Tydzień|Miesiąc|Kwartał|Rok|Cała historia|Własny zakres|Wszystkie treningi|Od|Do|Średni czas|Realizacja planu|Aktywność|Rodzaje treningów|Mapa aktywności|Bez wpisu|Pominięte|Zaplanowane|Brak treningów w tym okresie|Poprzedni okres|Ciężar|Historia planu od|Z pomiarem czasu|Wybierz prawidłowy zakres dat",
   en: "Week|Month|Quarter|Year|All time|Custom|All workouts|From|To|Average time|Plan completion|Activity|Workout types|Activity map|No entry|Missed|Planned|No workouts in this period|Previous period|Weight|Schedule tracked since|Timed|Choose a valid date range",
@@ -554,6 +641,7 @@ function statView({
   shift,
   weekday,
 }) {
+  const z = setLabels[locale].split("|");
   const w = statWords[locale].split("|"),
     today = stamp(new Date()),
     all = Object.entries(d.log).sort(([a], [b]) => a.localeCompare(b)),
@@ -621,7 +709,18 @@ function statView({
   const matches = ([k, v]) => !s.type || v.title === s.type;
   const logs = all.filter((x) => matches(x) && x[0] >= a && x[0] <= b),
     byDay = new Map(logs);
-  const timed = logs.filter(([, v]) => v.seconds > 0),
+  const active = logs.filter(([, v]) => activeLog(v)),
+    full = active.filter(([, v]) => complete(v)).length;
+  const totals = logs.reduce(
+    (acc, [, v]) => {
+      const c = counts(v);
+      acc.done += c.done;
+      acc.skip += c.skip;
+      return acc;
+    },
+    { done: 0, skip: 0 },
+  );
+  const timed = active.filter(([, v]) => v.seconds > 0),
     seconds = timed.reduce((n, [, v]) => n + v.seconds, 0);
   const time = (n) =>
     n >= 3600
@@ -632,7 +731,9 @@ function statView({
     mode < 4
       ? statBounds(mode, anchor, -1).map(stamp)
       : [stamp(shift(start, -days)), stamp(shift(start, -1))];
-  const prev = all.filter((x) => matches(x) && x[0] >= pa && x[0] <= pb).length;
+  const prev = all.filter(
+    (x) => matches(x) && complete(x[1]) && x[0] >= pa && x[0] <= pb,
+  ).length;
   let total = 0,
     done = 0,
     idx = -1;
@@ -655,7 +756,7 @@ function statView({
       group = bucket(x);
     if (!groups.has(group)) groups.set(group, { x, count: 0, seconds: 0 });
     const g = groups.get(group);
-    if (entry) {
+    if (activeLog(entry)) {
       g.count++;
       g.seconds += entry.seconds;
     }
@@ -664,13 +765,17 @@ function statView({
       required = plan && (!s.type || plan === s.type);
     if (required && k <= today) {
       total++;
-      if (entry) done++;
+      if (complete(entry)) done++;
     }
     if (days <= 731) {
       const m = k.slice(0, 7);
       if (!months.has(m)) months.set(m, { x, cells: [] });
       const state = entry
-        ? "hit"
+        ? complete(entry)
+          ? "hit"
+          : activeLog(entry)
+            ? "partial"
+            : "miss"
         : required
           ? k < today
             ? "miss"
@@ -684,12 +789,13 @@ function statView({
     }
   }
   const pct = total ? Math.round((done / total) * 100) : 0;
-  html += `<div class="hero metrics"><div><small>${t[25]}</small><strong>${logs.length}</strong>${mode !== 4 ? `<small>${w[18]} · ${prev}</small>` : ""}</div><div><small>${t[42]}</small><strong>${time(seconds)}</strong><small>${w[21]} · ${timed.length}</small></div><div><small>${w[9]}</small><strong>${timed.length ? time(Math.round(seconds / timed.length)) : "–"}</strong></div><div class="row"><div class="ring" style="--pct:${pct}%"><b>${total ? pct + "%" : "–"}</b></div><div><small>${w[10]}</small><b>${done} / ${total}</b></div></div></div>
+  html += `<div class="hero metrics"><div><small>${t[25]}</small><strong>${full}</strong>${mode !== 4 ? `<small>${w[18]} · ${prev}</small>` : ""}</div><div><small>${t[42]}</small><strong>${time(seconds)}</strong><small>${w[21]} · ${timed.length}</small></div><div><small>${w[9]}</small><strong>${timed.length ? time(Math.round(seconds / timed.length)) : "–"}</strong></div><div class="row"><div class="ring" style="--pct:${pct}%"><b>${total ? pct + "%" : "–"}</b></div><div><small>${w[10]}</small><b>${done} / ${total}</b></div></div></div>
  ${first && first > a ? `<small>${w[20]} ${first}</small>` : ""}`;
+  html += `<section class="setinfo"><div>${z[4]}<b>${active.length - full}</b></div><div>${z[9]}<b>${logs.length - active.length}</b></div><div>${z[6]}<b>${totals.done + totals.skip ? totals.done + " / " + (totals.done + totals.skip) : "–"}</b></div><div>${z[5]}<b>${totals.done + totals.skip ? totals.skip : "–"}</b></div></section>`;
   const rows = [...groups.values()],
     max = Math.max(1, ...rows.map((g) => (s.time ? g.seconds : g.count)));
   const ordered = new Map();
-  for (const [k, v] of logs) {
+  for (const [k, v] of active) {
     const item = ordered.get(v.title) || { count: 0 };
     item.count++;
     item.icon = symbol(v.icon);
@@ -704,7 +810,7 @@ function statView({
     }
   }
   html += `<div class="charts"><section><div class="row spread"><h2>${w[11]}</h2>${btn(
-    s.time ? t[42] + " · min" : t[25],
+    s.time ? t[42] + " · min" : t[27],
     () => {
       s.time = !s.time;
       render();
@@ -721,11 +827,11 @@ function statView({
    list(
      [...ordered].sort((a, b) => b[1].count - a[1].count),
      ([name, v], i) =>
-       `<div class="split"><div class="row spread"><b>${v.icon} ${esc(name)}</b><b>${v.count}</b></div><div><i style="width:${(100 * v.count) / logs.length}%;background:${["#315be0", "#078a79", "#8a62ce", "#ee9847"][i % 4]}"></i></div></div>`,
+       `<div class="split"><div class="row spread"><b>${v.icon} ${esc(name)}</b><b>${v.count}</b></div><div><i style="width:${(100 * v.count) / active.length}%;background:${["#315be0", "#078a79", "#8a62ce", "#ee9847"][i % 4]}"></i></div></div>`,
    ) || w[17]
  }</section></div>`;
   if (months.size)
-    html += `<section><h2>${w[13]}</h2><div class="legend">${list(["hit", "miss", "due", ""], (c, i) => `<span><i class="${c}"></i> ${[t[25], w[15], w[16], w[14]][i]}</span>`)}</div><div class="maps">${list([...months.values()], ({ x, cells }) => `<div><b>${month(x)} ${x.getFullYear()}</b><div style="--skip:${weekday(x) + 1}">${cells.join("")}</div></div>`)}</div></section>`;
+    html += `<section><h2>${w[13]}</h2><div class="legend">${list(["hit", "miss", "due", "", "partial"], (c, i) => `<span><i class="${c}"></i> ${[t[25], w[15], w[16], w[14], z[4]][i]}</span>`)}</div><div class="maps">${list([...months.values()], ({ x, cells }) => `<div><b>${month(x)} ${x.getFullYear()}</b><div style="--skip:${weekday(x) + 1}">${cells.join("")}</div></div>`)}</div></section>`;
   if (loads.size) {
     const key = loads.has(s.exercise) ? s.exercise : loads.keys().next().value,
       points = loads.get(key),
@@ -745,7 +851,7 @@ function statView({
   }
   return (
     html +
-    `<h2>${t[34]}</h2><div class="log-grid">${list(logs.reverse(), ([k, v]) => `<section><small>${k} · ${v.seconds ? time(v.seconds) : "–"}</small><h3><span class="mark checked">✓</span> ${symbol(v.icon)} ${esc(v.title)}</h3>${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`) || w[17]}</div></div>`
+    `<h2>${t[34]}</h2><div class="log-grid">${list(logs.reverse(), ([k, v]) => `<section><small>${k} · ${v.seconds ? time(v.seconds) : "–"}</small><h3>${badge(v, z)} ${symbol(v.icon)} ${esc(v.title)}</h3>${v.sets ? `<details><summary>${z[6]} · ${counts(v).done}/${counts(v).done + counts(v).skip}</summary>${list(v.sets, (r) => `<p>${esc(r.name)} · ${list([...r.results], (n) => (n === "1" ? "✓ " : "× "))}</p>`)}</details>` : ""}${list(v.notes, (n) => '<p class="note-text">' + esc(n) + "</p>")}</section>`) || w[17]}</div></div>`
   );
 }
 class Panel extends HTMLElement {
@@ -823,7 +929,7 @@ class Panel extends HTMLElement {
       if (!file || busy) return;
       try {
         let x = validate(JSON.parse(await file.text()));
-        if (confirm(t[24])) {
+        if (confirm(t[24] + (userName ? " · " + userName : ""))) {
           d = x;
           stats.type = "";
           stats.exercise = "";
@@ -859,6 +965,25 @@ class Panel extends HTMLElement {
       }
       let clock = root.querySelector("time");
       if (clock && session) clock.textContent = duration(elapsed());
+      const display = root.querySelector(".setclock");
+      if (display && session) {
+        const { value, expired, side, minimum } = setTime(session);
+        display.querySelector("strong").textContent = duration(value);
+        display.classList.toggle("expired", expired);
+        display.classList.toggle(
+          "threshold",
+          !expired && (side === 2 || minimum),
+        );
+        const label = display.querySelector("small");
+        const message = expired
+          ? display.dataset.end
+          : side
+            ? display.dataset.side + " " + side + "/2"
+            : minimum
+              ? "✓ min"
+              : display.dataset.label;
+        if (label.textContent !== message) label.textContent = message;
+      }
     };
     function focusExercise() {
       const area = root.querySelector(".preview-body"),
@@ -881,7 +1006,8 @@ class Panel extends HTMLElement {
       const lang = d.lang || panel.h.language?.slice(0, 2) || "en";
       t = (Object.hasOwn(words, lang) ? words[lang] : words.en).split("|");
       const locale = Object.hasOwn(words, lang) ? lang : "en",
-        l = extraLabels[locale];
+        l = extraLabels[locale],
+        z = setLabels[locale].split("|");
       const fmt = (x, options) =>
         x.toLocaleDateString(Object.hasOwn(words, lang) ? lang : "en", options);
       const day = weekday(date),
@@ -941,12 +1067,17 @@ class Panel extends HTMLElement {
       const workoutTitle = (sections) =>
         [...new Set(sections.map((v) => v.name))].join(" · ");
       const finish = async (s) => {
+        const sets = s ? setRecord(s) : null;
         d.log[id] = {
           icon: s ? symbol(s.icon) : dayIcon(day),
           title: s ? workoutTitle(s.sections) : title(plan),
-          seconds: s ? elapsed() : 0,
+          ...(s ? { sets } : {}),
+          seconds: s && s.results.includes(1) ? elapsed() : 0,
           notes: s
             ? s.notes
+                .map((n, i) =>
+                  sets[i].results.includes("1") ? n : { ...n, kg: "" },
+                )
                 .filter((n) => n.kg || n.text)
                 .map(
                   (n) => n.name + " · " + (n.kg ? n.kg + " kg " : "") + n.text,
@@ -974,6 +1105,12 @@ class Panel extends HTMLElement {
         const copy = structuredClone(s);
         session = {
           ...copy,
+          results: Array.isArray(copy.results)
+            ? copy.results.slice(0, copy.index).map((n) => (n === 0 ? 0 : 1))
+            : Array(copy.index).fill(1),
+          setMs: Number.isFinite(copy.setMs) ? copy.setMs : 0,
+          hold: !!copy.hold,
+          setStart: Date.now(),
           steps: expandWorkout(copy.sections, copy.notes),
           start: Date.now(),
         };
@@ -989,6 +1126,10 @@ class Panel extends HTMLElement {
           steps: expandWorkout(sections, notes),
           notes,
           index: 0,
+          results: [],
+          setMs: 0,
+          setStart: Date.now(),
+          hold: false,
           start: Date.now(),
           ms: 0,
           summary: "",
@@ -1007,19 +1148,25 @@ class Panel extends HTMLElement {
         const classes = (x, i) =>
           [
             stamp(x) === today ? "today" : "",
-            d.log[stamp(x)] ? "complete" : !d.days[i].length ? "rest" : "",
+            complete(d.log[stamp(x)])
+              ? "complete"
+              : !d.days[i].length
+                ? "rest"
+                : "",
             day === i ? "active" : "",
           ].join(" ");
         const mark = (x, i) =>
           d.log[stamp(x)]
-            ? `<span class="mark checked" aria-label="${t[6]}">✓</span>`
+            ? badge(d.log[stamp(x)], z)
             : `<span class="mark">${paused?.id === stamp(x) ? "Ⅱ" : d.days[i].length ? dayIcon(i) || "●" : "–"}</span>`;
         const caption = (x, i) =>
           fmt(x, { weekday: "long", day: "numeric", month: "long" }) +
           " · " +
           (d.log[stamp(x)]?.title || title(d.days[i]) || t[4]);
         const planned = week.filter((x, i) => d.days[i].length);
-        const completed = planned.filter((x) => d.log[stamp(x)]).length;
+        const completed = planned.filter((x) =>
+          complete(d.log[stamp(x)]),
+        ).length;
         html += `<div class="range">${btn("‹", () => choose(shift(date, -7)), "", false, t[47])}<b>${fmt(week[0], { day: "numeric", month: "short" })} – ${fmt(week[6], { day: "numeric", month: "short", year: "numeric" })}</b>${btn("›", () => choose(shift(date, 7)), "", false, t[48])}${btn(t[32], () => choose(new Date()), "jump")}</div>
         <div class="week">${list(week, (x, i) =>
           btn(
@@ -1041,7 +1188,7 @@ class Panel extends HTMLElement {
         ${paused ? `<div class="row resume"><div class="grow"><b>Ⅱ ${l[3]} · ${symbol(paused.icon)} ${esc(workoutTitle(paused.sections))}</b><br><small>${duration(Math.floor(paused.ms / 1000))} · ${esc(expandWorkout(paused.sections, paused.notes)[paused.index].name)}</small></div>${btn("▶ " + t[20], () => resume(paused), "cta")}</div>` : ""}
         <div class="columns"><div>
         <div class="hero"><small>${fmt(date, { weekday: "long", day: "numeric", month: "long" })} ${id === today ? " · " + t[32] : ""}</small><h1>${symbol(done?.icon) || (plan.length ? dayIcon(day) : "")} ${esc(done?.title || title(plan) || t[4])}</h1>
-        ${done ? '<span class="mark checked">✓</span> ' + t[6] : plan.length ? t[1] + " · " + plan.length + " &nbsp; / &nbsp; " + l[4] + " · " + plan.reduce((a, k) => a + d.items[k].rows.length, 0) : ""}
+        ${done ? badge(done, z) + " " + (complete(done) ? t[6] : counts(done).done ? z[4] : z[9]) + (done.sets ? " · " + t[10] + " " + counts(done).done + "/" + (counts(done).done + counts(done).skip) : "") : plan.length ? t[1] + " · " + plan.length + " &nbsp; / &nbsp; " + l[4] + " · " + plan.reduce((a, k) => a + d.items[k].rows.length, 0) : ""}
         <div class="row">${
           done
             ? btn(t[7], () => {
@@ -1102,7 +1249,7 @@ ${list(plan, (k, i) => {
         )}</aside></div>`;
       }
       if (page === 1) {
-        html += `<div class="row spread"><h1>${t[1]}</h1>${btn("+ " + t[33], () => edit(), "cta")}</div><div class="row">${list(
+        html += `<div class="row spread"><h1>${t[1]}</h1>${owner}${btn("+ " + t[33], () => edit(), "cta")}</div><div class="row">${list(
           ["", ...new Set(entries.map(([, v]) => v.section))],
           (s) =>
             btn(
@@ -1135,7 +1282,7 @@ ${list(plan, (k, i) => {
           "</div>";
       }
       if (page === 4) {
-        html += `<h1>${t[13]}</h1><section>${field(t[13], draft.section, (v) => (draft.section = v))}${field(t[12], draft.name, (v) => (draft.name = v))}<h3>${iconLabel}</h3>${picker(
+        html += `<div class="row spread"><h1>${t[13]}</h1>${owner}</div><section>${field(t[13], draft.section, (v) => (draft.section = v))}${field(t[12], draft.name, (v) => (draft.name = v))}<h3>${iconLabel}</h3>${picker(
           symbol(draft.icon),
           (choice) => {
             draft.icon = choice;
@@ -1175,15 +1322,36 @@ ${btn(
         const { steps, index: i, start: running, sections } = session,
           x = steps[i],
           v = sections[x.p];
+        const { target } = setTiming(x.reps);
+        const jump = (index) => {
+          session.index = index;
+          session.results.length = index;
+          session.setStart = Date.now();
+          session.setMs = 0;
+          session.hold = false;
+          render();
+        };
+        const advance = async (ok, rest = false) => {
+          if (rest && !confirm(z[3] + "?")) return;
+          session.results[i] = ok;
+          if (!rest && steps[i + 1]) return jump(i + 1);
+          while (session.results.length < steps.length) session.results.push(0);
+          await finish(session);
+          if (session) session.results.length = i;
+        };
         const pause = async () => {
           if (running) {
             panel.stopSpeech?.();
+            if (!session.hold) session.setMs += Date.now() - session.setStart;
             session.ms += Date.now() - running;
             session.start = 0;
             const { sections, index, notes, ms, summary } = session;
             const savedPause = d.paused;
             d.paused = {
               icon: session.icon,
+              results: [...session.results],
+              setMs: session.setMs,
+              hold: session.hold,
               today: stamp(new Date()),
               id,
               sections,
@@ -1194,11 +1362,11 @@ ${btn(
             };
             if (!(await save())) {
               d.paused = savedPause;
-              session.start = Date.now();
+              session.setStart = session.start = Date.now();
               render();
               return;
             }
-          } else session.start = Date.now();
+          } else session.setStart = session.start = Date.now();
           render();
         };
         const toggle = (mode) => {
@@ -1217,9 +1385,14 @@ ${btn(
               list(part.rows, ([name, count, reps], row) => {
                 const past = p < x.p || (p === x.p && row < x.row);
                 const current = p === x.p && row === x.row;
+                const first = steps.findIndex(
+                  (step) => step.p === p && step.row === row,
+                );
+                const results = session.results.slice(first, first + count);
+                const missed = results.filter((n) => !n).length;
                 return `<div class="exercise ${past ? "past" : current ? "current" : ""}" ${current ? 'aria-current="step"' : ""}>
-              ${past ? '<span class="mark checked">✓</span>' : '<b class="mark">' + (current ? "▶" : pad(row + 1)) + "</b>"}
-              <div class="grow">${esc(name)}<small>${current ? l[5] + " · " + t[43] + " " + x.set + "/" + count + " · " : ""}${count} × ${esc(reps)}</small></div></div>`;
+              ${past ? badge({ sets: [{ results: results.join("") }] }, z) : '<b class="mark">' + (current ? "▶" : pad(row + 1)) + "</b>"}
+              <div class="grow">${esc(name)}<small>${current ? l[5] + " · " + t[43] + " " + x.set + "/" + count + " · " : ""}${count} × ${esc(reps)}${missed ? " · " + z[5] + " " + missed : ""}</small></div></div>`;
               })
             );
           });
@@ -1239,25 +1412,45 @@ ${btn(
               : ""
           }
           <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
-          <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p></div>
+          <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
+ <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong></div>
+ ${btn(
+   session.hold ? "▶" : "Ⅱ",
+   () => {
+     if (!session.hold) session.setMs += Date.now() - session.setStart;
+     session.setStart = Date.now();
+     session.hold = !session.hold;
+     render();
+   },
+   "",
+   !running,
+   session.hold ? t[36] : t[35],
+ )}
+ ${btn(
+   "↺",
+   () => {
+     session.setMs = 0;
+     session.setStart = Date.now();
+     session.hold = false;
+     render();
+   },
+   "",
+   !running,
+   z[8],
+ )}</div></div>
           <div class="row">${btn(
             "←",
             () => {
-              session.index--;
-              render();
+              jump(i - 1);
             },
             "",
             !i || !running,
             t[19],
           )}
+          ${btn(z[2], () => advance(0), "skip", !running)}
           ${btn(
             "✓ " + (steps[i + 1] ? t[16] : t[17]),
-            () => {
-              if (steps[i + 1]) {
-                session.index++;
-                render();
-              } else finish(session);
-            },
+            () => advance(1),
             "cta grow",
             !running,
           )}</div>
@@ -1275,6 +1468,7 @@ ${btn(
           <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
               : ""
           }
+          ${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
           ${btn(
             t[41],
             async () => {
@@ -1356,7 +1550,10 @@ ${
         ([3, 4].includes(page) ? '<main class="narrow">' : "<main>") +
         html +
         "</main>";
-      if (page === 5) focusExercise();
+      if (page === 5) {
+        focusExercise();
+        panel.tick();
+      }
       panel.stopSpeech = attachNotes(root, locale);
       for (const tab of root.querySelectorAll("[data-mode]"))
         tab.onclick = () => panel.togglePreview(Number(tab.dataset.mode));

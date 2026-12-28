@@ -6,6 +6,23 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const source = read("../strivio/app.js");
 assert.equal(source, read("../custom_components/strivio/app.js"));
 vm.runInNewContext(source + `
+  for(const [text,seconds] of [["2min",120],["1 minuta",60],["30 sek.",30],
+    ["1 min 15 s",75],["01:25",85],["1,5 min",90],["10 na nogę",0],
+    ["12–15",0],["30 sek. w każdą stronę",60],["30–45 sek.",45]]){
+    assert.equal(setTiming(text).target,seconds,text);
+  }
+  const clock={start:1000,setStart:1000,setMs:0,steps:[{reps:"30 sek. na stronę"}],index:0};
+  assert.equal(setTime(clock,30000).value,1);
+  assert.equal(setTime(clock,31000).side,2);
+  assert.equal(setTime(clock,31000).value,30);
+  assert.equal(setTime(clock,61000).expired,true);
+  clock.steps[0].reps="30–45 sek.";
+  assert.equal(setTime(clock,31000).minimum,true);
+  assert.equal(setTime(clock,31000).value,15);
+  clock.hold=true;clock.setMs=5000;
+  assert.equal(setTime(clock,90000).value,40);
+  clock.steps[0].reps="10";
+  assert.equal(setTime(clock,90000).value,5);
   const ref = localDay("2024-02-29");
   assert.deepEqual(statBounds(1,ref).map(stamp),["2024-02-01","2024-02-29"]);
   assert.deepEqual(statBounds(2,ref,-1).map(stamp),["2023-10-01","2023-12-31"]);
@@ -25,6 +42,14 @@ vm.runInNewContext(source + `
   const notes = [];
   const steps = expandWorkout(sections, notes);
   assert.equal(steps.length, 5);
+  const log={sets:setRecord({steps,notes,results:[0,0,1,0,1]})};
+  assert.equal(log.sets[1].results,"101");
+  assert.deepEqual(counts(log),{done:2,skip:3});
+  assert.equal(complete(log),false);
+  assert.equal(activeLog(log),true);
+  assert.equal(activeLog({sets:[{results:"00"}]}),false);
+  assert.equal(complete({sets:[{results:"11"}]}),true);
+  assert.equal(complete({notes:[]}),true);
   steps[2].note.text = "test";
   assert.equal(steps[3].note.text, "test");
   assert.equal(steps[1].note.text, "");
