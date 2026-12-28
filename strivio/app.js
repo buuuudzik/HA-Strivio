@@ -209,7 +209,7 @@ const speechText = {
     "Dyktuj",
     "Zatrzymaj",
     "Dyktowanie niedostępne. Sprawdź dostęp do mikrofonu lub użyj mikrofonu na klawiaturze.",
-    "Przeglądarka może przesłać nagranie do usługi rozpoznawania mowy. Uruchomić dyktowanie?",
+    "Przeglądarka może przesłać nagranie do usługi rozpoznawania mowy.",
     "Notatka z treningu",
     "Słucham…",
   ],
@@ -219,7 +219,7 @@ const speechText = {
     "Dictate",
     "Stop",
     "Check microphone access or use keyboard dictation.",
-    "Your browser may send audio to a speech recognition service. Start dictation?",
+    "Your browser may send audio to a speech recognition service.",
     "Workout note",
     "Listening…",
   ],
@@ -229,7 +229,7 @@ const speechText = {
     "Diktieren",
     "Stopp",
     "Mikrofon prüfen oder Tastaturdiktat verwenden.",
-    "Der Browser kann Audio an einen Spracherkennungsdienst senden. Diktat starten?",
+    "Der Browser kann Audio an einen Spracherkennungsdienst senden.",
     "Trainingsnotiz",
     "Höre zu…",
   ],
@@ -239,7 +239,7 @@ const speechText = {
     "Dicter",
     "Arrêter",
     "Vérifiez le micro ou utilisez la dictée du clavier.",
-    "Le navigateur peut transmettre le son à un service de reconnaissance vocale. Dicter ?",
+    "Le navigateur peut transmettre le son à un service de reconnaissance vocale.",
     "Note de séance",
     "Écoute…",
   ],
@@ -249,7 +249,7 @@ const speechText = {
     "Dictar",
     "Parar",
     "Comprueba el micrófono o usa el dictado del teclado.",
-    "El navegador puede enviar audio a un servicio de reconocimiento de voz. ¿Dictar?",
+    "El navegador puede enviar audio a un servicio de reconocimiento de voz.",
     "Nota del entrenamiento",
     "Escuchando…",
   ],
@@ -259,7 +259,7 @@ const speechText = {
     "Detta",
     "Ferma",
     "Controlla il microfono o usa la dettatura della tastiera.",
-    "Il browser può inviare audio a un servizio di riconoscimento vocale. Iniziare?",
+    "Il browser può inviare audio a un servizio di riconoscimento vocale.",
     "Nota di allenamento",
     "In ascolto…",
   ],
@@ -269,7 +269,7 @@ const speechText = {
     "Ditar",
     "Parar",
     "Verifica o microfone ou usa o ditado do teclado.",
-    "O navegador pode enviar áudio a um serviço de reconhecimento de voz. Ditar?",
+    "O navegador pode enviar áudio a um serviço de reconhecimento de voz.",
     "Nota do treino",
     "A ouvir…",
   ],
@@ -281,7 +281,7 @@ function noteField(label, value, update, fields) {
   return `<div class="note-tools"><label for="note-${n}">${esc(label)}</label><button type="button" data-size="${n}"></button><button type="button" data-mic="${n}"></button></div>
     <textarea id="note-${n}" data-f="${n}" rows="4">${esc(value)}</textarea><small role="status" id="speech-${n}"></small>`;
 }
-function attachNotes(root, lang) {
+function attachNotes(root, lang, voice) {
   const labels = speechText[lang] ?? speechText.en;
   const Recognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -308,6 +308,10 @@ function attachNotes(root, lang) {
     };
   }
   for (const button of root.querySelectorAll("[data-mic]")) {
+    if (!voice.enabled) {
+      button.remove();
+      continue;
+    }
     const n = button.dataset.mic,
       area = root.querySelector("#note-" + n),
       status = root.querySelector("#speech-" + n);
@@ -327,8 +331,7 @@ function attachNotes(root, lang) {
         area.focus();
         return;
       }
-      if (!speechAccepted && !confirm(labels[5])) return;
-      speechAccepted = true;
+      if (!voice.enabled) return;
       try {
         const engine = new Recognition();
         engine.lang =
@@ -363,9 +366,11 @@ function attachNotes(root, lang) {
         engine.onend = () => {
           if (active?.engine === engine) reset();
         };
-        engine.onerror = () => {
+        engine.onerror = (error) => {
           if (active?.engine === engine) {
             reset();
+            if (["not-allowed", "service-not-allowed"].includes(error.error))
+              voice.revoke();
             status.textContent = labels[4];
           }
         };
@@ -378,10 +383,137 @@ function attachNotes(root, lang) {
   }
   return reset;
 }
-let speechAccepted = false;
+const speechControls = {
+  pl: [
+    "Dyktowanie na tym urządzeniu",
+    "Zezwól i włącz dyktowanie",
+    "Wyłącz dyktowanie",
+  ],
+  en: [
+    "Dictation on this device",
+    "Allow and enable dictation",
+    "Disable dictation",
+  ],
+  de: [
+    "Diktat auf diesem Gerät",
+    "Diktat erlauben und aktivieren",
+    "Diktat deaktivieren",
+  ],
+  fr: [
+    "Dictée sur cet appareil",
+    "Autoriser et activer la dictée",
+    "Désactiver la dictée",
+  ],
+  es: [
+    "Dictado en este dispositivo",
+    "Permitir y activar el dictado",
+    "Desactivar dictado",
+  ],
+  it: [
+    "Dettatura su questo dispositivo",
+    "Consenti e attiva la dettatura",
+    "Disattiva dettatura",
+  ],
+  pt: [
+    "Ditado neste dispositivo",
+    "Permitir e ativar o ditado",
+    "Desativar ditado",
+  ],
+};
+function dictationPreferences(uid, changed) {
+  const supported = !!(
+    (window.SpeechRecognition || window.webkitSpeechRecognition) &&
+    navigator.mediaDevices?.getUserMedia
+  );
+  const key = uid ? "strivio.dictation." + uid : null;
+  let permission,
+    enabled = false,
+    pending = false,
+    failed = false,
+    connected = false;
+  function set(on, error = false) {
+    enabled = on;
+    failed = error;
+    try {
+      if (key) {
+        if (on) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      }
+    } catch {}
+    changed(on);
+  }
+  function check() {
+    if (enabled && permission && permission.state !== "granted" && !pending)
+      set(false);
+  }
+  function storage(event) {
+    if (
+      enabled &&
+      (event.key === key || event.key === null) &&
+      event.newValue !== "1"
+    )
+      set(false);
+  }
+  function connect() {
+    connected = true;
+    permission?.addEventListener("change", check);
+    window.addEventListener("storage", storage);
+    check();
+  }
+  function disconnect() {
+    connected = false;
+    permission?.removeEventListener("change", check);
+    window.removeEventListener("storage", storage);
+  }
+  async function init() {
+    if (!supported) return;
+    try {
+      permission = await navigator.permissions.query({ name: "microphone" });
+      if (connected) permission.addEventListener("change", check);
+      if (key && permission.state !== "granted") localStorage.removeItem(key);
+      if (
+        key &&
+        permission.state === "granted" &&
+        localStorage.getItem(key) === "1"
+      )
+        enabled = true;
+    } catch {}
+  }
+  async function toggle() {
+    if (!supported || pending) return;
+    if (enabled) return set(false);
+    pending = true;
+    failed = false;
+    changed(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      if (connected) set(true);
+    } catch {
+      set(false, true);
+    } finally {
+      pending = false;
+      changed(enabled);
+    }
+  }
+  return {
+    get enabled() {
+      return enabled;
+    },
+    init,
+    connect,
+    disconnect,
+    revoke: () => set(false, true),
+    settings(locale, btn) {
+      const [title, on, off] = speechControls[locale],
+        labels = speechText[locale];
+      return `<section class="dictation"><h2>${title}</h2><p>${labels[5]}</p>${supported ? btn(pending ? "…" : enabled ? off : on, toggle, enabled ? "wide" : "cta wide", pending) : ""}<small role="status">${!supported || failed ? labels[4] : ""}</small></section>`;
+    },
+  };
+}
 
 const css = `
-.stats .partial,.incomplete{background:#ffdf9a;color:#723c00;border-radius:12px}.setclock{background:#ffffff16;border-radius:15px;padding:10px 12px;gap:6px}.setclock strong{display:block;font:750 32px/1.1 system-ui;font-variant-numeric:tabular-nums}.setclock.threshold{background:#087966}.setclock.expired{background:#cefb69;color:#142545}.setclock.expired small{color:#142545}.setclock button{min-width:42px;background:#ffffff33}.work .skip{color:#814009;background:#ffedd2}.setinfo{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}.setinfo b{display:block;font-size:21px}.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
+.stats .partial,.incomplete{background:#ffdf9a;color:#723c00;border-radius:12px}.setclock{background:#ffffff16;border-radius:15px;padding:10px 12px;gap:6px}.setclock progress{display:block;appearance:none;border:0;height:5px;border-radius:6px;overflow:hidden;margin-top:7px;background:#ffffff40}.setclock progress::-webkit-progress-bar{background:transparent}.setclock progress::-webkit-progress-value{background:#cefb69}.setclock progress::-moz-progress-bar{background:#cefb69}.setclock.expired progress::-webkit-progress-value{background:#11865d}.setclock.expired progress::-moz-progress-bar{background:#11865d}.setclock strong{display:block;font:750 32px/1.1 system-ui;font-variant-numeric:tabular-nums}.setclock.threshold{background:#087966}.setclock.expired{background:#cefb69;color:#142545}.setclock.expired small{color:#142545}.setclock button{min-width:42px;background:#ffffff33}.work .skip{color:#814009;background:#ffedd2}.setinfo{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}.setinfo b{display:block;font-size:21px}.owner{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:7px 12px;color:#23479e;background:#e2ebff;font-size:14px;font-weight:650;max-width:48%}.owner svg{flex:none}
 .stats .sf,.metrics,.charts,.log-grid,.maps{display:grid;gap:14px;align-items:center}
 .stats select,.stats input{min-width:0;max-width:100%}.stats .row select{width:auto;max-width:60%}
 .stats .sf>* ,.charts>*,.metrics>*{min-width:0}
@@ -549,6 +681,7 @@ function setTime(s, now = Date.now()) {
   const sec = Math.max(0, Math.floor(ms / 1000)),
     left = target ? Math.max(0, target - sec) : sec;
   return {
+    progress: Math.max(0, Math.min(ms / 1000, target)),
     value: half && left > half ? left - half : left,
     expired: !!target && left === 0,
     side: half ? (sec >= half ? 2 : 1) : 0,
@@ -871,7 +1004,13 @@ class Panel extends HTMLElement {
   async init() {
     const root = this.root,
       call = (args) => this.h.callWS({ type: "strivio/plan", ...args });
-    let { data, revision, displayName, private: restricted } = await call({});
+    let {
+      data,
+      revision,
+      displayName,
+      accountId,
+      private: restricted,
+    } = await call({});
     let d = data || blank(),
       page = 0,
       date = new Date(),
@@ -882,6 +1021,19 @@ class Panel extends HTMLElement {
       filter = "",
       busy = false,
       t;
+    const panel = this;
+    const voice = (this.voice = dictationPreferences(
+      accountId || this.h.user?.id,
+      (enabled) => {
+        if (!enabled) {
+          panel.stopSpeech?.();
+          root.querySelectorAll("[data-mic]").forEach((b) => b.remove());
+        }
+        if (page === 3 && panel.isConnected) render();
+      },
+    ));
+    await voice.init();
+    if (this.isConnected) voice.connect();
     const userName = displayName || this.h.user?.name;
     const owner = userName
       ? `<span class="owner"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>${esc(userName)}</span>`
@@ -967,7 +1119,9 @@ class Panel extends HTMLElement {
       if (clock && session) clock.textContent = duration(elapsed());
       const display = root.querySelector(".setclock");
       if (display && session) {
-        const { value, expired, side, minimum } = setTime(session);
+        const { value, expired, side, minimum, progress } = setTime(session);
+        const bar = display.querySelector("progress");
+        if (bar) bar.value = progress;
         display.querySelector("strong").textContent = duration(value);
         display.classList.toggle("expired", expired);
         display.classList.toggle(
@@ -1413,7 +1567,7 @@ ${btn(
           }
           <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
           <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
- <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong></div>
+ <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
  ${btn(
    session.hold ? "▶" : "Ⅱ",
    () => {
@@ -1503,6 +1657,7 @@ ${btn(
         });
       if (page === 3) {
         html += `<div class="row spread"><h1>${t[3]}</h1>${owner}</div><section><label>${t[21]}<select id="lang">${list(["", ...Object.keys(words)], (k, i) => `<option value="${k}" ${k === d.lang ? "selected" : ""}>${["Home Assistant", "English", "Polski", "Deutsch", "Español", "Français", "Italiano", "Português"][i]}</option>`)}</select></label></section>
+${voice.settings(locale, btn)}
 <section><h2>${t[22]}</h2>${btn(
           "↓ JSON",
           () => {
@@ -1554,7 +1709,7 @@ ${
         focusExercise();
         panel.tick();
       }
-      panel.stopSpeech = attachNotes(root, locale);
+      panel.stopSpeech = attachNotes(root, locale, voice);
       for (const tab of root.querySelectorAll("[data-mode]"))
         tab.onclick = () => panel.togglePreview(Number(tab.dataset.mode));
       const menu = root.querySelector("ha-menu-button");
@@ -1587,16 +1742,17 @@ ${
         }
       };
     }
-    const panel = this;
     render();
   }
   connectedCallback() {
+    this.voice?.connect();
     this.handleVisibility = () => this.onHidden?.();
     document.addEventListener("visibilitychange", this.handleVisibility);
     this.timer = setInterval(() => this.tick?.(), 500);
   }
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.voice?.disconnect();
     this.stopSpeech?.();
     clearInterval(this.timer);
   }

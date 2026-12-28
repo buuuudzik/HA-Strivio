@@ -13,6 +13,8 @@ vm.runInNewContext(source + `
   }
   const clock={start:1000,setStart:1000,setMs:0,steps:[{reps:"30 sek. na stronę"}],index:0};
   assert.equal(setTime(clock,30000).value,1);
+  assert.equal(setTime(clock,31000).progress,30);
+  assert.equal(setTime(clock,71000).progress,60);
   assert.equal(setTime(clock,31000).side,2);
   assert.equal(setTime(clock,31000).value,30);
   assert.equal(setTime(clock,61000).expired,true);
@@ -68,3 +70,48 @@ vm.runInNewContext(source + `
   assert.equal(symbol("<img>"), "");
 `, {assert, HTMLElement: class {}, customElements:{get:()=>true}});
 console.log("Workout, pause expiry, icons and UI parity OK");
+
+const permission = Object.assign(new EventTarget(), {state:"granted"});
+const storage = new Map();
+let denied = true, stopped = false;
+const preferences = vm.runInNewContext(source + "\ndictationPreferences", {
+  HTMLElement: class {}, customElements:{get:()=>true},
+  window:Object.assign(new EventTarget(),{SpeechRecognition:class {}}),
+  navigator:{
+    permissions:{query:async()=>permission},
+    mediaDevices:{getUserMedia:async()=>{
+      if(denied) throw Error();
+      return {getTracks:()=>[{stop(){stopped=true}}]};
+    }}
+  },
+  localStorage:{
+    getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
+  }
+});
+async function openVoice(id){
+  const voice=preferences(id,()=>{});
+  await voice.init();
+  voice.connect();
+  return voice;
+}
+async function toggle(voice){
+  let action;
+  voice.settings("pl",(_,fn)=>{action=fn});
+  await action();
+}
+const voice=await openVoice("a");
+assert.equal(voice.enabled,false);
+await toggle(voice);
+assert.equal(voice.enabled,false);
+denied=false;
+await toggle(voice);
+assert.ok(stopped && voice.enabled);
+voice.disconnect();
+const restored=await openVoice("a");
+assert.ok(restored.enabled);
+assert.equal((await openVoice("b")).enabled,false);
+permission.state="denied";
+permission.dispatchEvent(new Event("change"));
+assert.equal(restored.enabled,false);
+assert.equal(storage.size,0);
+console.log("Microphone consent, account isolation and revocation OK");

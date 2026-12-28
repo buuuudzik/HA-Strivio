@@ -18,6 +18,8 @@ Each account has its own section library. Check the name in Sections before edit
 
 Next confirms the current set. Skip set records a missed set. Skip remaining sets and finish includes the current set. A partial workout contributes to activity and time but does not count as fully completed. History shows each recorded set in order. Manual checks and older entries without set data are excluded from set totals.
 
+Dictation is off by default. In Settings, choose Allow and enable dictation and grant microphone access. This choice is local to your account and browser. It is not part of a plan backup. The set timer shows progress only for exercises with a time target.
+
 ## Polski
 
 Uruchom aplikację i otwórz interfejs WWW. Możesz włączyć widoczność na pasku bocznym.
@@ -37,3 +39,7 @@ Każde konto HA ma osobną bibliotekę sekcji. Przed edycją lub importem sprawd
 Upływ czasu nie zalicza serii. Dalej lub Zakończ potwierdza jej wykonanie. Pomiń serię zapisuje ją jako niewykonaną. Pomiń pozostałe i zakończ obejmuje także bieżącą serię. Strzałka wstecz pozwala poprawić poprzednią serię i uruchamia jej zegar od początku.
 
 Trening częściowy wlicza się do aktywności i czasu, a do realizacji planu liczą się tylko pełne treningi. W historii rozwiń Wykonane serie, aby zobaczyć wyniki w kolejności wykonania. Treningi odhaczone ręcznie i starsze wpisy bez danych o seriach nie zwiększają liczników serii.
+
+Dyktowanie jest domyślnie wyłączone. W Ustawieniach wybierz „Zezwól i włącz dyktowanie” i udziel dostępu do mikrofonu. Wybór dotyczy bieżącego konta i przeglądarki. Nie jest częścią kopii planu. Jeśli przeglądarka nie potrafi potwierdzić uprawnienia po ponownym otwarciu, włącz funkcję ponownie. Wyłączenie dyktowania ukrywa przyciski w notatkach. Uprawnieniami samej przeglądarki zarządzasz w jej ustawieniach.
+
+Pasek pod minutnikiem pokazuje postęp całej serii, w tym obu stron ćwiczenia. Stoper bez określonego czasu nie wyświetla paska.

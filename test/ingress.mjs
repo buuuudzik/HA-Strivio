@@ -32,7 +32,7 @@ try {
   assert.equal((await (await request(b)).json()).data,null);
   server.close();
   server = await start("127.0.0.1");
-  assert.deepEqual(await (await request(a)).json(),{...plan,revision:1});
+  assert.deepEqual(await (await request(a)).json(),{...plan,revision:1,accountId:a});
   console.log("Ingress, assets, isolation, revisions and persistence OK");
 } finally {
   server.close();

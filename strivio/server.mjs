@@ -60,7 +60,7 @@ export function createApp(directory, ingress = "172.30.32.2") {
       const raw = req.headers["x-remote-user-display-name"] || req.headers["x-remote-user-name"];
       // Node exposes HTTP header bytes as latin1. Ingress sends UTF-8.
       const displayName = raw && Buffer.from(raw,"latin1").toString("utf8");
-      send(200, displayName ? {...plan,displayName} : plan);
+      send(200, {...plan,displayName,accountId:uid});
     } catch (error) {
       console.error("Strivio request failed", error.code || error.name);
       send(500,{});
