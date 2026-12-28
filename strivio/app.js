@@ -786,6 +786,11 @@ progress{width:100%;accent-color:#91ce38;height:12px}.drop{display:block;padding
 .big{font-size:26px;font-weight:750;color:#cefb69}.wide{width:100%;margin-top:10px}.danger{color:#b0203c}.muted{opacity:.65}
 :host{container-type:inline-size}
 main{max-width:820px}
+main.narrow.section-editor{display:flex;flex-direction:column;min-height:100%;padding-bottom:0}
+.section-editor .edit-content{padding-bottom:16px}
+.section-editor .edit-content :is(input,button,summary){scroll-margin-bottom:calc(88px + env(safe-area-inset-bottom))}
+.editor-actions{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;margin-top:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:white;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #14254514}
+.editor-actions button{min-height:46px;padding-inline:20px}
 .week{gap:4px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:14px 0 18px}
 .week button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:10px 0;min-height:84px;border:1px solid #dfe6f2}
 .week b{font-size:21px;line-height:1.15}
@@ -2412,7 +2417,7 @@ ${btn(
   },
   "wide",
 )}
-<div class="row">${btn(t[41], () => go(1))}${btn(
+</div><div class="editor-actions">${btn(t[41], () => go(1))}${btn(
           t[14],
           () => {
             for (let input of root.querySelectorAll("input")) {
@@ -2767,7 +2772,11 @@ ${
         "<style>" +
         css +
         "</style>" +
-        ([3, 4].includes(page) ? '<main class="narrow">' : "<main>") +
+        (page === 4
+          ? '<main class="narrow section-editor"><div class="edit-content">'
+          : page === 3
+            ? '<main class="narrow">'
+            : "<main>") +
         html +
         "</main>";
       if (page === 5) {
