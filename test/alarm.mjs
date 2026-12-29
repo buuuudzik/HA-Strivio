@@ -59,7 +59,7 @@ const panel = {
   calendarDay: 1, stamp: () => 1, document: { hidden: true },
   session, d: { timerAlarm: true }, setTime: () => ({ expired: true }),
   duration: String, audio: { play: async () => ++calls > 1 },
-  root: { querySelector: key => key === ".setclock" ? display : null },
+  root: { querySelector: key => key === ".setclock" ? display : key === ".retry-alarm" ? retry : null },
 };
 vm.runInNewContext(source.slice(source.indexOf("this.tick = () =>"),
   source.indexOf("function focusExercise()")), panel);

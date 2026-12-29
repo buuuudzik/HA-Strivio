@@ -908,7 +908,8 @@ textarea.large{height:55dvh}.note-tools{display:flex;align-items:center;gap:6px;
 .alarm .sound-switch{background:#dce4f2;border-radius:28px;position:relative;width:54px;height:32px;min-height:32px;flex:none;padding:0}
 .sound-switch span{display:block;width:24px;height:24px;margin:4px;border-radius:50%;background:white;box-shadow:0 1px 5px #172f5440;transition:transform .15s}
 .sound-switch[aria-checked=true]{background:#2456da}.sound-switch[aria-checked=true] span{transform:translateX(22px)}
-.retry-alarm[hidden]{display:none}
+.hero button.retry-alarm[hidden]{display:none}
+.hero button.retry-alarm:not([hidden]){display:block;width:100%;height:auto;min-height:44px;margin-top:8px;padding:10px 12px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;background:#fff;color:#132d57}
 .alarm h2{flex:1}.alarm .listen{display:inline-flex;align-items:center;gap:8px}.alarm .listen svg{width:18px}
 .timer-editor{background:white;border:none;border-radius:24px;box-shadow:0 18px 70px #09193a44;width:min(410px,94vw);padding:20px;color:#15294b}
 .timer-editor::backdrop{background:#101f47a8;backdrop-filter:blur(4px)}
@@ -2179,7 +2180,7 @@ class Panel extends HTMLElement {
       const display = root.querySelector(".setclock");
       if (display && session) {
         const { value, expired, side, minimum, progress } = setTime(session);
-        const retry = display.querySelector(".retry-alarm");
+        const retry = root.querySelector(".retry-alarm");
         if (!expired && retry) retry.hidden = true;
         if (expired && !session.sounded && session.start && d.timerAlarm === true &&
             !document.hidden && !display.dataset.playing && retry?.hidden) {
@@ -2791,10 +2792,7 @@ ${list(plan, (k, i) => {
           ${running ? "" : `<b>${l[3]}</b>`}</div>
           <div class="hero"><small>${symbol(v.icon)} ${esc(v.section)} / ${esc(v.name)} · ${i + 1}/${steps.length}</small>
           <progress max="${steps.length}" value="${i + 1}"></progress><h1>${esc(x.name)}</h1><div class="big">${esc(x.reps)}</div><p>${t[43]} ${x.set} / ${x.count}</p>
- <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong><button hidden class="retry-alarm" data-a="${actions.push(() => {
-   root.querySelector(".retry-alarm").hidden = true;
-   panel.tick();
- }) - 1}">🔊 ${soundLabels[locale].split("|")[5]}</button>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
+ <div class="row setclock" data-end="${z[7]}" data-side="${z[10]}" data-label="${target ? z[0] : z[1]}"><div class="grow"><small aria-live="polite">${target ? z[0] : z[1]}</small><strong>${duration(setTime(session).value)}</strong>${target ? `<progress aria-label="${z[0]}" max="${target}" value="${setTime(session).progress}"></progress>` : ""}</div>
  ${btn(
    choiceSvg(
      session.hold
@@ -2837,7 +2835,11 @@ ${list(plan, (k, i) => {
          alarmText[locale].split("|")[2],
        )
      : ""
- }</div></div>
+ }</div>
+ <button hidden class="retry-alarm" data-a="${actions.push(() => {
+   root.querySelector(".retry-alarm").hidden = true;
+   panel.tick();
+ }) - 1}">🔊 ${soundLabels[locale].split("|")[5]}</button></div>
           ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}</div>` : ""}
           ${steps[i + 1] ? "<small>" + t[45] + " · " + esc(steps[i + 1].name) + "</small>" : ""}
           ${
