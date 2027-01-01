@@ -2847,7 +2847,7 @@ ${list(plan, (k, i) => {
             running
               ? `<section>
           ${noteField(t[18], x.note.text, (val) => (x.note.text = val), fields)}
-          <details><summary>${speechText[locale][6]}</summary>${noteField(speechText[locale][6], session.summary, (val) => (session.summary = val), fields)}</details></section>`
+          </section>`
               : ""
           }
           </div>
