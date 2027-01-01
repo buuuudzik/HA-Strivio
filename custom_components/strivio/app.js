@@ -761,7 +761,16 @@ const css = `
 .weight-hints .weight-2{color:#895305;background:#fff3d8}
 @container(max-width:480px){.weight-hints button{flex:1;max-width:145px;padding:5px 3px;column-gap:4px}.weight-hints b{width:100%}}
 @container(max-width:300px){.weight-hints svg{display:none}}
-.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
+.set-field{min-width:0;flex:1}
+.set-field label{display:block}
+.stepper{display:flex;align-items:center;background:#f1f4fa;border-radius:13px}
+.stepper:focus-within{box-shadow:0 0 0 2px #c5d6ff}
+.stepper input{flex:1;padding:2px;text-align:center;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;background:transparent}
+.stepper button{flex:none;padding:0;width:44px;background:transparent;color:#2154cb;font-size:22px;line-height:1;touch-action:manipulation}
+.stepper button:active{background:#dce7ff}
+@container(max-width:420px){.stepper button{width:36px}}
+@container(max-width:360px){.stepper button{width:32px}.set-data.row{padding-inline:8px;gap:6px}}
+.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
 .charts,.log-grid{align-items:stretch;margin:14px 0}
 .charts section,.log-grid section{margin:0}.plot{overflow:auto}
 .bars{display:flex;align-items:end;height:192px;gap:4px;background:repeating-linear-gradient(0deg,#edf1fa 0 1px,transparent 1px 44px);background-position:0 -26px}
@@ -2671,12 +2680,38 @@ ${list(plan, (k, i) => {
           v.rows[x.row],
           x.note.kg,
         ));
-        const input = (key, label) =>
-          `<label>${label}<input data-set="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" data-f="${
+        const setValue = (key, value) => {
+          const field = root.querySelector(`[data-set="${key}"]`);
+          field.value = value;
+          field.setCustomValidity("");
+          draftSet[key] = value;
+        };
+        const input = (key, label) => {
+          const kg = key === "kg";
+          const adjust = (direction) => {
+            const step = kg ? 0.5 : 1;
+            const sign = direction > 0 ? "+" : "−";
+            const title = sign + step.toLocaleString(locale) + " · " + label;
+            const action = actions.push(() => {
+              const current = amount(draftSet[key], kg);
+              if (Number.isNaN(current)) {
+                checkInputs();
+                return;
+              }
+              const next = (current ?? 0) + step * direction;
+              if (next < (kg ? 0 : 1) || next >= 1000000) return;
+              setValue(key, next.toLocaleString(locale, { useGrouping: false }));
+            }) - 1;
+            return `<button type="button" aria-label="${esc(title)}" data-a="${action}">${sign}</button>`;
+          };
+          return `<div class="set-field"><label for="set-${key}">${label}</label>
+            <div class="stepper">${adjust(-1)}
+            <input id="set-${key}" data-set="${key}" inputmode="${key === "kg" ? "decimal" : "numeric"}" data-f="${
             fields.push((value) => {
               draftSet[key] = value;
             }) - 1
-          }" value="${esc(draftSet[key])}"></label>`;
+          }" value="${esc(draftSet[key])}">${adjust(1)}</div></div>`;
+        };
         const weightButtons = () => {
           const hints = weightHints(d.log, id, v.rows[x.row], x.set);
           const buttons = hints.map((kg, index) => {
@@ -2685,12 +2720,7 @@ ${list(plan, (k, i) => {
             return btn(
               choiceSvg(weightIcons[index]) +
                 `<span>${weightLabels[locale][index]}</span><b>${value} kg</b>`,
-              () => {
-                const field = root.querySelector('[data-set="kg"]');
-                field.value = value;
-                field.setCustomValidity("");
-                draftSet.kg = value;
-              },
+              () => setValue("kg", value),
               "weight-" + index,
             );
           }).join("");
