@@ -930,10 +930,15 @@ main.session-page{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto
 .work-controls .wide{flex:1;margin:0}
 .work-controls .pause-action{background:#e8efff;color:#1846b3}
 .work-controls .back-step{min-width:44px;font-size:20px}
-.work-controls .mobile-choice{flex:1;background:#f1f5fb;color:#213e77}
+.work-controls .mobile-choice,.work-controls .more-action{background:#f1f5fb;color:#213e77}
 .work-controls svg{width:18px;height:18px;flex-shrink:0}
-.work-controls .work-end{padding-top:8px;border-top:1px solid #e8edf5}
-.work-controls .work-end .danger{margin-left:auto}
+.work-tools{position:relative}
+.work-controls .more-action{margin-left:auto}
+.work-controls .work-end{position:absolute;bottom:calc(100% + 6px);right:0;width:max-content;max-width:100%;max-height:55dvh;overflow:auto;background:white;border:1px solid #e4eaf5;border-radius:16px;padding:6px;box-shadow:0 5px 30px #172f5b2b;z-index:3}
+.work-controls .work-end button{width:100%;justify-content:flex-start;text-align:left;background:white;white-space:normal}
+.work-controls .work-end button:hover{background:#f5f7fb}
+.work-controls .work-end button+button{border-top:1px solid #eef1f7}
+@container(max-width:390px){.work-controls .more-action span,.work-controls .mobile-choice svg{display:none}}
 .work>.outline{display:none}
 .preview-modal{padding:0;border:0;border-radius:22px;width:min(94vw,600px);max-width:100%;max-height:90dvh;color:#17233b;background:white;box-shadow:0 20px 60px #10254d45;overflow:hidden}
 .preview-modal::backdrop{background:#0b1c42a3;backdrop-filter:blur(4px)}
@@ -953,7 +958,6 @@ main.session-page{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto
  .work-controls>div{gap:6px}
  .work-controls button{padding:7px 8px;font-size:13px}
  .work-controls .step-actions button{font-size:14px}
- .work-controls .work-end{padding-top:6px}
 
  .training-content{padding-top:12px}
  .training-content header{margin-bottom:12px}
@@ -964,19 +968,16 @@ main.session-page{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto
  .training-content{padding-top:22px}
  .work>.outline{display:block}
  .training-scroll{scrollbar-gutter:stable}
- .work-controls{grid-template-columns:auto minmax(295px,1fr) minmax(280px,34%);padding-block:12px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;gap:14px}
+ .work-controls{grid-template-columns:minmax(280px,34%) minmax(295px,1fr);padding-block:12px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;gap:14px}
  .work-controls .mobile-choice{display:none}
- .work-controls .work-end{border:0;padding:0}
  .work-controls button{min-height:48px}
- .work-controls .wide{flex:auto;width:auto}
  .work-controls .cta{min-width:130px}
  .work .preview-body{min-height:0;max-height:calc(100dvh - 222px)}
 }
 @media(max-height:500px){
  .work-controls{gap:4px;padding-block:4px}
  .work-controls button{min-height:36px;font-size:12px;padding:5px 7px}
- .work-controls .work-end{padding:0;border:0}
- @container(min-width:590px) and (max-width:919px){.work-controls{grid-template-columns:1fr 1fr}.work-controls .work-end{grid-column:span 2}}
+ @container(min-width:590px) and (max-width:919px){.work-controls{grid-template-columns:1fr 1fr}}
 }
 `;
 const setLabels = {
@@ -2750,14 +2751,14 @@ ${list(plan, (k, i) => {
               .filter(Boolean).length;
             return `<details data-part="${p}" class="${p === x.p ? "here" : ""}" ${opened.has(p) ? "open" : ""}><summary>${heading}<small>${p === x.p ? l[5] + " · " : ""}${t[10]} ${completed}/${partSteps.length} ${timing}</small></summary>${content}</details>`;
           });
-        const [previewLabel, closeLabel] = {
-          pl: ["Podgląd", "Zamknij"],
-          en: ["Preview", "Close"],
-          de: ["Vorschau", "Schließen"],
-          fr: ["Aperçu", "Fermer"],
-          es: ["Vista previa", "Cerrar"],
-          it: ["Anteprima", "Chiudi"],
-          pt: ["Pré-visualização", "Fechar"],
+        const [previewLabel, closeLabel, moreLabel, cancelLabel] = {
+          pl: ["Podgląd", "Zamknij", "Więcej", "Anuluj trening"],
+          en: ["Preview", "Close", "More", "Cancel workout"],
+          de: ["Vorschau", "Schließen", "Mehr", "Training abbrechen"],
+          fr: ["Aperçu", "Fermer", "Plus", "Annuler la séance"],
+          es: ["Vista previa", "Cerrar", "Más", "Cancelar entrenamiento"],
+          it: ["Anteprima", "Chiudi", "Altro", "Annulla allenamento"],
+          pt: ["Pré-visualização", "Fechar", "Mais", "Cancelar treino"],
         }[locale];
         const openPreview = (mode) => {
           const modal = root.querySelector(".preview-modal"),
@@ -2854,7 +2855,24 @@ ${list(plan, (k, i) => {
           <div class="preview-body">${overview()}</div></section></div></div></div>
           <footer class="work-controls">
           <div class="work-tools">${btn(choiceSvg('<path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/>') + previewLabel, () => openPreview(preview), "mobile-choice")}
-          ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, running ? "pause-action" : "cta")}</div>
+          ${btn(running ? "Ⅱ " + t[35] : "▶ " + t[36], pause, running ? "pause-action" : "cta")}
+          <button type="button" class="more-action" aria-controls="work-end" aria-expanded="false"><span aria-hidden="true">•••</span>${moreLabel}</button>
+          <div class="work-end" id="work-end" hidden>${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
+          ${btn(
+            cancelLabel,
+            async () => {
+              if (confirm(t[46])) {
+                const previous = d.paused;
+                delete d.paused;
+                if (await save()) {
+                  session = null;
+                  go(0);
+                } else d.paused = previous;
+              }
+            },
+            "danger",
+          )}
+          </div></div>
           ${
             running
               ? `          <div class="step-actions">${btn(
@@ -2883,22 +2901,7 @@ ${list(plan, (k, i) => {
                   "grow",
                 )}</div>`
           }
-          <div class="work-end">${running && steps[i + 1] ? btn(z[3], () => advance(0, true), "wide") : ""}
-          ${btn(
-            t[41],
-            async () => {
-              if (confirm(t[46])) {
-                const previous = d.paused;
-                delete d.paused;
-                if (await save()) {
-                  session = null;
-                  go(0);
-                } else d.paused = previous;
-              }
-            },
-            "danger",
-          )}
-          </div></footer><dialog aria-label="${previewLabel}" class="preview-modal"></dialog>`;
+          </footer><dialog aria-label="${previewLabel}" class="preview-modal"></dialog>`;
         panel.togglePreview = toggle;
       }
       if (page === 2)
@@ -3006,6 +3009,23 @@ ${
         trigger.setAttribute("aria-haspopup", "dialog");
       if (page === 5) {
         const scroller = root.querySelector(".training-scroll");
+        const more = root.querySelector(".more-action");
+        const endActions = root.querySelector(".work-end");
+        const showEndActions = (open) => {
+          endActions.hidden = !open;
+          more.setAttribute("aria-expanded", String(open));
+        };
+        more.onclick = () => showEndActions(endActions.hidden);
+        const main = root.querySelector("main");
+        main.addEventListener("click", (event) => {
+          if (!more.contains(event.target)) showEndActions(false);
+        }, true);
+        main.onkeydown = (event) => {
+          if (event.key === "Escape" && !endActions.hidden) {
+            showEndActions(false);
+            more.focus();
+          }
+        };
         scroller.dataset.step = session.index;
         scroller.scrollTop = scrollY;
         focusExercise();
