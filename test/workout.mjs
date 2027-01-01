@@ -59,6 +59,15 @@ vm.runInNewContext(source + `
   }
   const row=["Press",3,"10–12",{kg:"12,5",reps:"10"}];
   assert.equal(plannedLoad(row,"pl"),"375 kg");
+  const history={
+    "2026-03-02":{sets:[{name:"Press",results:"101",values:[{kg:0},{kg:80},{kg:15}]}]},
+    "2026-03-01":{sets:[{name:"Press",results:"1",values:[{kg:20}]}]},
+    "2026-03-03":{sets:[{name:"Other",results:"1",values:[{kg:90}]},{name:"Press",results:"1"}]},
+    "2026-03-04":{sets:[{name:"Press",results:"1",values:[{kg:99}]}]}
+  };
+  assert.deepEqual(weightHints(history,"2026-03-04",row,1),[0,12.5,20]);
+  assert.deepEqual(weightHints(history,"2026-03-04",row,2),[15,12.5,20]);
+  assert.deepEqual(weightHints(history,"2026-02-28",["Press"],1),[null,null,null]);
   const changed=defaultSet(row);
   changed.kg="15";changed.reps="8";
   assert.equal(defaultSet(row).kg,"12,5");

@@ -1,7 +1,7 @@
 name: Strivio
 slug: strivio
 description: Plan weekly workouts, follow guided sets and track progress
-version: "1.9.3"
+version: "1.9.4"
 url: https://github.com/buuuudzik/HA-Strivio
 arch:
   - aarch64

@@ -753,7 +753,15 @@ const css = `
 .metrics strong,.metrics b{display:block}.metrics strong{font-size:clamp(20px,3cqw,30px);letter-spacing:-.7px}
 .ring{display:grid;place-items:center;flex:none;width:58px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#cefb69 var(--pct),#ffffff33 0)}
 .ring b{background:#1b305a;width:46px;line-height:46px;text-align:center;border-radius:50%;font-size:13px}
-.preset .example{background:transparent;padding:0;border-top:1px solid #dbe3f1;box-shadow:none;border-radius:0;margin:8px 0 0}.example summary{color:#254da9;line-height:1.35;padding:12px 0}.example p{margin:0 0 12px;color:#344968}.example strong{display:block;color:#076959;font-size:15px;margin-top:3px}.preset .hint{display:block;line-height:1.5;color:#3e5474}.preset .row:has(input){align-items:end}.exercise-goal{align-items:start}.exercise-goal small{display:block;margin:4px 0;line-height:1.35;font-size:12px}.preset{background:#f1f5fb;border-radius:14px;padding:4px 12px;font-size:13px}.preset input{background:white;font-size:16px}.preset output:not(:empty)::before{content:attr(data-total) " · ";font-weight:500}.preset output{color:#087767;font-weight:750}.volume-editor{width:min(540px,94vw);max-height:88dvh;overflow:auto;color:inherit;border:0;border-radius:20px;padding:0 16px}.volume-editor::backdrop{background:#0b1c42a6}.volume-editor header,.volume-editor footer{position:sticky;z-index:1;background:white;margin:0;padding:12px 0}.volume-editor header{top:0;letter-spacing:normal}.volume-editor footer{bottom:0;border-top:1px solid #e1e6f0;font-weight:750}.volume-editor input{font-size:16px;flex:1}.records>div{border-top:1px solid #e1e6f0;margin-top:12px;padding:5px 0}.subtotal{font-size:13px;color:#087767}.edit-volume{margin-top:8px;font-size:13px}.set-data{background:white;border-radius:16px;padding:10px 14px}.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
+.preset .example{background:transparent;padding:0;border-top:1px solid #dbe3f1;box-shadow:none;border-radius:0;margin:8px 0 0}.example summary{color:#254da9;line-height:1.35;padding:12px 0}.example p{margin:0 0 12px;color:#344968}.example strong{display:block;color:#076959;font-size:15px;margin-top:3px}.preset .hint{display:block;line-height:1.5;color:#3e5474}.preset .row:has(input){align-items:end}.exercise-goal{align-items:start}.exercise-goal small{display:block;margin:4px 0;line-height:1.35;font-size:12px}.preset{background:#f1f5fb;border-radius:14px;padding:4px 12px;font-size:13px}.preset input{background:white;font-size:16px}.preset output:not(:empty)::before{content:attr(data-total) " · ";font-weight:500}.preset output{color:#087767;font-weight:750}.volume-editor{width:min(540px,94vw);max-height:88dvh;overflow:auto;color:inherit;border:0;border-radius:20px;padding:0 16px}.volume-editor::backdrop{background:#0b1c42a6}.volume-editor header,.volume-editor footer{position:sticky;z-index:1;background:white;margin:0;padding:12px 0}.volume-editor header{top:0;letter-spacing:normal}.volume-editor footer{bottom:0;border-top:1px solid #e1e6f0;font-weight:750}.volume-editor input{font-size:16px;flex:1}.records>div{border-top:1px solid #e1e6f0;margin-top:12px;padding:5px 0}.subtotal{font-size:13px;color:#087767}.edit-volume{margin-top:8px;font-size:13px}.set-data{background:white;border-radius:16px;padding:10px 14px}.weight-hints{flex:0 0 100%;display:flex;gap:6px;container-type:inline-size}
+.weight-hints button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px;padding:6px 10px;font-size:12px;background:#eaf1ff;color:#194ab6;overflow-wrap:anywhere}
+.weight-hints svg{width:15px;height:15px}
+.weight-hints b{font-size:14px;font-variant-numeric:tabular-nums}
+.weight-hints .weight-1{color:#455675;background:#f1f4fa}
+.weight-hints .weight-2{color:#895305;background:#fff3d8}
+@container(max-width:480px){.weight-hints button{flex:1;max-width:145px;padding:5px 3px;column-gap:4px}.weight-hints b{width:100%}}
+@container(max-width:300px){.weight-hints svg{display:none}}
+.set-data input{font-size:16px}.volume .setinfo{padding:10px 0}.volume strong{font-size:clamp(23px,3cqw,32px);display:block}.volume strong,.tonnage{color:#087767}.volume .bars i{background:linear-gradient(#38cca7,#078278)}.volume .bars div{min-width:0}.volume .bars small{white-space:nowrap;letter-spacing:-.4px}.volume .plot{margin-bottom:10px}
 .charts,.log-grid{align-items:stretch;margin:14px 0}
 .charts section,.log-grid section{margin:0}.plot{overflow:auto}
 .bars{display:flex;align-items:end;height:192px;gap:4px;background:repeating-linear-gradient(0deg,#edf1fa 0 1px,transparent 1px 44px);background-position:0 -26px}
@@ -1460,6 +1468,41 @@ function defaultSet(row, legacy = "") {
     kg: row[3]?.kg?.trim() || legacy,
     reps: row[3]?.reps?.trim() || suggestedReps(row[2]),
   };
+}
+const weightLabels = {
+  pl: ["Ostatnio", "Standard", "Rekord"],
+  en: ["Last", "Default", "Best"],
+  de: ["Zuletzt", "Standard", "Rekord"],
+  es: ["Anterior", "Por defecto", "Récord"],
+  fr: ["Dernier", "Par défaut", "Record"],
+  it: ["Ultimo", "Predefinito", "Record"],
+  pt: ["Anterior", "Padrão", "Recorde"],
+};
+const weightIcons = [
+  '<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M12 8v5l3 2"/>',
+  '<path d="M6 4h12v17l-6-4-6 4z"/>',
+  '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 2v5m-4 0h8"/>',
+];
+function weightHints(log, date, row, set) {
+  let latest = "", last = null, best = null;
+  for (const [day, entry] of Object.entries(log)) {
+    if (day >= date) continue;
+    let sameSet = null, fallback = null;
+    for (const exercise of entry.sets || []) {
+      if (exercise.name !== row[0]) continue;
+      exercise.values?.forEach((value, index) => {
+        if (exercise.results[index] !== "1" || !Number.isFinite(value?.kg)) return;
+        fallback = value.kg;
+        if (index + 1 === set) sameSet = value.kg;
+        if (best === null || value.kg > best) best = value.kg;
+      });
+    }
+    if (fallback !== null && day > latest) {
+      latest = day;
+      last = sameSet ?? fallback;
+    }
+  }
+  return [last, amount(row[3]?.kg, true), best];
 }
 function plannedLoad(row, locale) {
   const preset = defaultSet(row),
@@ -2634,6 +2677,25 @@ ${list(plan, (k, i) => {
               draftSet[key] = value;
             }) - 1
           }" value="${esc(draftSet[key])}"></label>`;
+        const weightButtons = () => {
+          const hints = weightHints(d.log, id, v.rows[x.row], x.set);
+          const buttons = hints.map((kg, index) => {
+            if (!Number.isFinite(kg)) return "";
+            const value = kg.toLocaleString(locale, { useGrouping: false });
+            return btn(
+              choiceSvg(weightIcons[index]) +
+                `<span>${weightLabels[locale][index]}</span><b>${value} kg</b>`,
+              () => {
+                const field = root.querySelector('[data-set="kg"]');
+                field.value = value;
+                field.setCustomValidity("");
+                draftSet.kg = value;
+              },
+              "weight-" + index,
+            );
+          }).join("");
+          return buttons ? `<div class="weight-hints">${buttons}</div>` : "";
+        };
         const checkInputs = () => {
           for (const el of root.querySelectorAll("[data-set]")) {
             const invalid = Number.isNaN(
@@ -2841,7 +2903,7 @@ ${list(plan, (k, i) => {
    root.querySelector(".retry-alarm").hidden = true;
    panel.tick();
  }) - 1}">🔊 ${soundLabels[locale].split("|")[5]}</button></div>
-          ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}</div>` : ""}
+          ${running ? `<div class="row set-data">${input("kg", vt[1])}${input("reps", vt[2])}${weightButtons()}</div>` : ""}
           ${steps[i + 1] ? "<small>" + t[45] + " · " + esc(steps[i + 1].name) + "</small>" : ""}
           ${
             running

@@ -1,7 +1,7 @@
 {
   "domain": "strivio",
   "name": "Strivio",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "dependencies": [
     "frontend",
     "panel_custom",
